@@ -3,11 +3,20 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Eye, EyeOff, Loader2, LockKeyhole, Mail } from "lucide-react";
-import { BrandLockup, BrandMark } from "@/components/admin/brand";
+import Image from "next/image";
+import { BrandLockup } from "@/components/admin/brand";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { adminErrorInfo } from "@/lib/admin-errors-bn";
+
+const GAME_BANNERS = [
+  { src: "/assets/game-lobby/greedy.webp", name: "গ্রিডি" },
+  { src: "/assets/game-lobby/teen-patti.webp", name: "তিন পাত্তি" },
+  { src: "/assets/game-lobby/lucky-77.webp", name: "লাকি 77" },
+  { src: "/assets/game-lobby/greedy-classic.webp", name: "গ্রিডি ক্লাসিক" },
+];
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -44,23 +53,20 @@ export default function AdminLoginPage() {
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(440px,560px)]">
-      <aside className="relative hidden overflow-hidden bg-navy p-12 text-white lg:flex lg:flex-col">
+      <aside className="relative hidden overflow-hidden bg-navy bg-[radial-gradient(ellipse_at_70%_60%,rgba(183,121,31,0.22),transparent_60%)] p-12 text-white lg:flex lg:flex-col">
         <BrandLockup size="lg" />
-        <div className="my-auto max-w-md py-10">
-          <h2 className="text-[32px] font-bold leading-tight">পুরো গেমের লাভ-লস এক জায়গা থেকে।</h2>
-          <p className="mt-3 text-white/70">প্রতিটি সংখ্যা কোথা থেকে এলো, তা ধাপে ধাপে দেখা যায়। নিচের মতো:</p>
-          <figure className="mt-8 rounded-2xl bg-white/[0.06] p-5 ring-1 ring-white/10">
-            <figcaption className="mb-3 text-sm text-white/60">উদাহরণ: একদিনের হিসাব</figcaption>
-            <dl className="space-y-2 text-[15px]">
-              <div className="flex justify-between"><dt className="text-white/80">প্লেয়াররা বেট করেছে</dt><dd className="font-semibold">10,000</dd></div>
-              <div className="flex justify-between"><dt className="text-white/80">জিতে ফেরত পেয়েছে</dt><dd className="font-semibold">− 4,000</dd></div>
-              <div className="flex justify-between"><dt className="text-white/80">বাতিল রাউন্ডের রিফান্ড</dt><dd className="font-semibold">− 0</dd></div>
-              <div className="flex justify-between border-t border-white/15 pt-2 text-lg"><dt>কোম্পানির লাভ</dt><dd className="font-bold text-[#5fd3a6]">6,000</dd></div>
-            </dl>
-          </figure>
+        <div className="my-auto py-10">
+          <h2 className="max-w-md text-[32px] font-bold leading-tight">আপনার সব গেম, এক জায়গা থেকে নিয়ন্ত্রণ।</h2>
+          <p className="mt-3 max-w-md text-white/70">গেম চালু-বন্ধ, রাউন্ড, প্লেয়ার আর লাভ-লস — সবকিছু এখান থেকেই।</p>
+          <div className="mt-10 grid max-w-xl grid-cols-2 gap-3">
+            {GAME_BANNERS.map((game, index) => (
+              <figure key={game.src} className={cn("overflow-hidden rounded-xl shadow-2xl shadow-black/40 ring-1 ring-white/15", index % 2 === 1 && "translate-y-6")}>
+                <Image src={game.src} alt={game.name} width={720} height={252} sizes="(min-width: 1024px) 280px, 0px" priority={index < 2} className="h-auto w-full" />
+              </figure>
+            ))}
+          </div>
         </div>
         <p className="text-sm text-white/50">শুধু অনুমোদিত অ্যাডমিনদের জন্য। প্রতিটি কাজের রেকর্ড রাখা হয়।</p>
-        <BrandMark className="pointer-events-none absolute -bottom-24 -right-24 size-80 opacity-[0.07]" />
       </aside>
 
       <main className="flex flex-col px-5 py-8 sm:px-10">
