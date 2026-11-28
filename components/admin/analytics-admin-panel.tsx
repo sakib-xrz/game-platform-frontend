@@ -116,32 +116,29 @@ function chartWindowQuery(reference = new Date()) {
   return buildOverviewQuery(from, to);
 }
 
-function toInputDate(date: Date) {
-  return date.toISOString().slice(0, 10);
-}
+const DHAKA_DATE = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit" });
 
-function startOfUtcDay(date: Date) {
-  return new Date(
-    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
-  );
+/** YYYY-MM-DD of an instant in Asia/Dhaka (the business day used by the server). */
+function toInputDate(date: Date) {
+  return DHAKA_DATE.format(date);
 }
 
 function daysAgo(days: number) {
-  const now = startOfUtcDay(new Date());
-  now.setUTCDate(now.getUTCDate() - days);
-  return now;
+  // Dhaka has no daylight saving, so whole-day offsets are exact.
+  return new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 }
 
+/** Noon (Dhaka) on the first day of the current Dhaka month. */
 function startOfUtcMonth() {
-  const now = new Date();
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const [year, month] = toInputDate(new Date()).split("-");
+  return new Date(`${year}-${month}-01T12:00:00+06:00`);
 }
 
 const DATE_PRESETS = [
   {
     id: "today",
     label: "আজ",
-    from: () => startOfUtcDay(new Date()),
+    from: () => new Date(),
     to: () => new Date(),
   },
   {
@@ -166,8 +163,9 @@ const DATE_PRESETS = [
 
 function buildOverviewQuery(from: string, to: string) {
   const params = new URLSearchParams();
-  if (from) params.set("from", new Date(`${from}T00:00:00.000Z`).toISOString());
-  if (to) params.set("to", new Date(`${to}T23:59:59.999Z`).toISOString());
+  // Business days (Asia/Dhaka) — they match the server's daily rollups exactly.
+  if (from) params.set("from_date", from);
+  if (to) params.set("to_date", to);
   const query = params.toString();
   return query ? `?${query}` : "";
 }
@@ -192,10 +190,8 @@ function buildUsersQuery(input: {
   if (input.search) params.set("search", input.search);
   if (input.appId && input.appId !== "all")
     params.set("platform_app_id", input.appId);
-  if (input.from)
-    params.set("from", new Date(`${input.from}T00:00:00.000Z`).toISOString());
-  if (input.to)
-    params.set("to", new Date(`${input.to}T23:59:59.999Z`).toISOString());
+  if (input.from) params.set("from_date", input.from);
+  if (input.to) params.set("to_date", input.to);
   return `?${params.toString()}`;
 }
 
@@ -209,8 +205,8 @@ function buildUserDetailQuery(
     page: String(page),
     limit: String(limit),
   });
-  if (from) params.set("from", new Date(`${from}T00:00:00.000Z`).toISOString());
-  if (to) params.set("to", new Date(`${to}T23:59:59.999Z`).toISOString());
+  if (from) params.set("from_date", from);
+  if (to) params.set("to_date", to);
   return `?${params.toString()}`;
 }
 
@@ -597,6 +593,7 @@ export function AnalyticsAdminPanel() {
             গেমগুলো কেমন চলছে, প্লেয়াররা কত কয়েন যোগ করেছে, আর কোম্পানি কত
             রেখেছে।
           </p>
+          <DataFreshness asOf={overview.data?.data_as_of} catchingUp={overview.data?.data_catching_up} />
         </div>
 
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm">
@@ -1369,5 +1366,24 @@ export function AnalyticsAdminPanel() {
         </SheetContent>
       </Sheet>
     </div>
+  );
+}
+
+const FRESHNESS_TIME = new Intl.DateTimeFormat("bn-BD", { timeZone: "Asia/Dhaka", hour: "numeric", minute: "2-digit" });
+
+/** Dashboard figures come from rollups refreshed every ~15s with a 1-minute settle delay. */
+function DataFreshness({ asOf, catchingUp }: { asOf?: string | null; catchingUp?: boolean }) {
+  if (catchingUp) {
+    return (
+      <p className="mt-2 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-800">
+        পুরোনো ডেটার হিসাব তৈরি হচ্ছে{asOf ? ` (এখন পর্যন্ত ${FRESHNESS_TIME.format(new Date(asOf))} পর্যন্ত)` : ""} — কিছুক্ষণ পর সব সংখ্যা পূর্ণ হবে। ব্যাকএন্ড worker চালু আছে কিনা নিশ্চিত করুন।
+      </p>
+    );
+  }
+  if (!asOf) return null;
+  return (
+    <p className="mt-2 text-xs text-slate-400">
+      তথ্য হালনাগাদ: {FRESHNESS_TIME.format(new Date(asOf))} পর্যন্ত (প্রায় ১ মিনিট পর পর আপডেট হয়)
+    </p>
   );
 }

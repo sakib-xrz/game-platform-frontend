@@ -503,7 +503,11 @@ export type PlatformAppFilterOption = {
 
 export type AnalyticsOverview = {
   timezone: string;
-  window: { from: string; to: string };
+  window: { from_date: string; to_date: string };
+  /** Rolled-up data includes everything created up to this instant. */
+  data_as_of: string | null;
+  /** True while historical data is still being rolled up (or the worker is not running). */
+  data_catching_up: boolean;
   summary: {
     sales: string;
     points_converted: string;
