@@ -84,7 +84,7 @@ export function AdminSelect({ value, onValueChange, label, options, disabled }: 
     <Select.Root value={value} onValueChange={onValueChange} disabled={disabled}>
       <Select.Trigger aria-label={label} className="flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-line bg-white px-3 text-left text-[15px] disabled:opacity-50 data-[placeholder]:text-muted">
         <span className="truncate"><Select.Value /></span>
-        <Select.Icon><ChevronDown className="size-4 text-muted" /></Select.Icon>
+        <Select.Icon className="flex shrink-0 items-center"><ChevronDown className="size-4 text-muted" /></Select.Icon>
       </Select.Trigger>
       <Select.Portal>
         <Select.Content position="popper" sideOffset={6} className="admin-console z-50 max-h-80 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-xl border border-line bg-white p-1 shadow-xl">
