@@ -26,7 +26,7 @@ export async function requireAdminSession() {
   const session = await currentAdminSession();
   if (session) return session;
   return NextResponse.json(
-    { message: "Admin authentication required" },
+    { code: "ADMIN_AUTH_REQUIRED", message: "Admin authentication required" },
     { status: 401 },
   );
 }
@@ -34,7 +34,7 @@ export async function requireAdminMutation(request: Request) {
   const session = await currentAdminSession();
   if (!session)
     return NextResponse.json(
-      { message: "Admin authentication required" },
+      { code: "ADMIN_AUTH_REQUIRED", message: "Admin authentication required" },
       { status: 401 },
     );
   const store = await cookies();
@@ -42,7 +42,7 @@ export async function requireAdminMutation(request: Request) {
   const supplied = request.headers.get("x-csrf-token");
   if (!expected || !supplied || expected !== supplied)
     return NextResponse.json(
-      { message: "CSRF validation failed" },
+      { code: "CSRF_FAILED", message: "CSRF validation failed" },
       { status: 403 },
     );
   return session;

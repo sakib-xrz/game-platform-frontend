@@ -1,5 +1,6 @@
 "use client";
 
+import { adminErrorText } from "@/lib/admin-error-notify";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
@@ -13,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { adminClient, AdminRequestError } from "@/lib/admin-client";
+import { adminClient } from "@/lib/admin-client";
 import { sanitizeAdminConfigPayload } from "@/lib/admin-config-payload";
 import type { ConfigValidationPreview } from "@/lib/admin-config-validation";
 import type { CreateAdminConfigInput } from "@/types/admin";
@@ -83,11 +84,10 @@ export function ConfigEditor({ initial, submitLabel, onSave, readOnly = false, v
       }
       await onSave(sanitized);
     } catch (reason) {
-      if (reason instanceof AdminRequestError && reason.errors?.length) setError(reason.errors.join("; "));
-      else setError(reason instanceof Error ? reason.message : "Configuration could not be saved");
+      setError(adminErrorText(reason));
     }
   }
-  async function upload(index: number, file?: File) { if (!file) return; setUploading(index); setError(""); try { const asset = await uploadAsset(file); setValue(`options.${index}.asset_id`, asset.id, { shouldDirty: true }); setValue(`options.${index}.image_url`, asset.cdn_url, { shouldDirty: true }); } catch (reason) { setError(reason instanceof Error ? reason.message : "Artwork upload failed"); } finally { setUploading(null); } }
+  async function upload(index: number, file?: File) { if (!file) return; setUploading(index); setError(""); try { const asset = await uploadAsset(file); setValue(`options.${index}.asset_id`, asset.id, { shouldDirty: true }); setValue(`options.${index}.image_url`, asset.cdn_url, { shouldDirty: true }); } catch (reason) { setError(adminErrorText(reason)); } finally { setUploading(null); } }
 
   return <form className="space-y-6" onSubmit={readOnly ? (event) => event.preventDefault() : handleSubmit(submit)}>
     {error && <Alert variant="destructive"><AlertTitle>Configuration blocked</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}

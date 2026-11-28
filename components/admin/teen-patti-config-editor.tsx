@@ -1,5 +1,6 @@
 "use client";
 
+import { adminErrorText } from "@/lib/admin-error-notify";
 import { useEffect, useRef, useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { CheckCircle2, Loader2, Plus, Save, Trash2 } from "lucide-react";
@@ -18,7 +19,7 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { adminClient, AdminRequestError } from "@/lib/admin-client";
+import { adminClient } from "@/lib/admin-client";
 import { sanitizeTeenPattiAdminConfigPayload } from "@/lib/admin-teen-patti-config-payload";
 import type {
   CreateTeenPattiAdminConfigInput,
@@ -236,14 +237,7 @@ export function TeenPattiConfigEditor({
       }
       await onSave(sanitized);
     } catch (reason) {
-      if (reason instanceof AdminRequestError && reason.errors?.length)
-        setError(reason.errors.join("; "));
-      else
-        setError(
-          reason instanceof Error
-            ? reason.message
-            : "Configuration could not be saved",
-        );
+      setError(adminErrorText(reason));
     }
   }
 

@@ -48,6 +48,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { adminClient } from "@/lib/admin-client";
+import { notifyAdminError } from "@/lib/admin-error-notify";
 import { hasAdminPermission } from "@/lib/admin-permissions";
 import type { PlatformAppRecord } from "@/types/admin";
 import { IntegrationGuideModal } from "./integration-guide-modal";
@@ -156,7 +157,7 @@ export function PlatformAppsAdminPanel() {
       await refresh();
     },
     onError: (reason) =>
-      toast.error(reason instanceof Error ? reason.message : "Could not save app"),
+      notifyAdminError(reason),
   });
 
   const remove = useMutation({
@@ -167,7 +168,7 @@ export function PlatformAppsAdminPanel() {
       await refresh();
     },
     onError: (reason) =>
-      toast.error(reason instanceof Error ? reason.message : "Could not delete app"),
+      notifyAdminError(reason),
   });
 
   const rotateSecret = useMutation({
@@ -183,7 +184,7 @@ export function PlatformAppsAdminPanel() {
       await refresh();
     },
     onError: (reason) =>
-      toast.error(reason instanceof Error ? reason.message : "Could not rotate signing secret"),
+      notifyAdminError(reason),
   });
 
   // Launch a game exactly as the host app would: a signed player token whose
@@ -205,7 +206,7 @@ export function PlatformAppsAdminPanel() {
     },
     onError: (err: unknown, { tab }) => {
       tab?.close();
-      toast.error(err instanceof Error ? err.message : "Failed to launch test game");
+      notifyAdminError(err);
     },
   });
 

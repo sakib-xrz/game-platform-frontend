@@ -35,6 +35,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { adminClient } from "@/lib/admin-client";
+import { notifyAdminError } from "@/lib/admin-error-notify";
 import { hasAdminPermission, roleLabel } from "@/lib/admin-permissions";
 import type { AdminRole, AdminUserRecord } from "@/types/admin";
 
@@ -117,7 +118,7 @@ export function AdminUsersPanel() {
       await refresh();
     },
     onError: (reason) =>
-      toast.error(reason instanceof Error ? reason.message : "Could not create admin"),
+      notifyAdminError(reason),
   });
 
   const updateStatus = useMutation({
@@ -128,7 +129,7 @@ export function AdminUsersPanel() {
       await refresh();
     },
     onError: (reason) =>
-      toast.error(reason instanceof Error ? reason.message : "Could not update admin"),
+      notifyAdminError(reason),
   });
 
   const reset = useMutation({
@@ -140,7 +141,7 @@ export function AdminUsersPanel() {
       await refresh();
     },
     onError: (reason) =>
-      toast.error(reason instanceof Error ? reason.message : "Could not reset password"),
+      notifyAdminError(reason),
   });
 
   const revokeSessions = useMutation({
@@ -150,7 +151,7 @@ export function AdminUsersPanel() {
       await refresh();
     },
     onError: (reason) =>
-      toast.error(reason instanceof Error ? reason.message : "Could not revoke sessions"),
+      notifyAdminError(reason),
   });
 
   function openCreate() {

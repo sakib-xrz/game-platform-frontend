@@ -60,6 +60,14 @@ async function backendFetch(
     headers,
   });
 }
+/** Login failure that keeps the backend status and error code. */
+export class AdminLoginError extends Error {
+  constructor(message: string, public readonly status: number, public readonly code?: string) {
+    super(message);
+    this.name = "AdminLoginError";
+  }
+}
+
 export async function loginAdmin(credentials: {
   email: string;
   password: string;
@@ -79,7 +87,11 @@ export async function loginAdmin(credentials: {
     admin?: AdminIdentity;
   }> | null;
   if (!response.ok)
-    throw new Error(body?.message || `Admin login failed (${response.status})`);
+    throw new AdminLoginError(
+      body?.message || `Admin login failed (${response.status})`,
+      response.status,
+      (body as { code?: string } | null)?.code,
+    );
   const data = body?.data;
   const token = data?.session_token;
   if (!token) throw new Error("Admin login returned no session token");
@@ -113,13 +125,14 @@ export async function proxyAdminRequest(
     const response = await backendFetch(path, init, session.token);
     const body = (await response
       .json()
-      .catch(() => ({ message: "Invalid backend response" }))) as unknown;
+      .catch(() => ({ code: "BAD_BACKEND_RESPONSE", message: "Invalid backend response" }))) as unknown;
     const headers = new Headers();
     const requestId = response.headers.get("x-request-id");
     if (requestId) headers.set("x-request-id", requestId);
     return NextResponse.json(body, { status: response.status, headers });
   } catch (error) {
     const body: AdminError = {
+      code: "BACKEND_UNAVAILABLE",
       message:
         error instanceof Error ? error.message : "Admin backend unavailable",
     };
@@ -140,7 +153,7 @@ export async function proxyAdminMultipart(
     );
     const json = await response
       .json()
-      .catch(() => ({ message: "Invalid backend response" }));
+      .catch(() => ({ code: "BAD_BACKEND_RESPONSE", message: "Invalid backend response" }));
     const requestId = response.headers.get("x-request-id");
     return NextResponse.json(json, {
       status: response.status,
@@ -149,6 +162,7 @@ export async function proxyAdminMultipart(
   } catch (error) {
     return NextResponse.json(
       {
+        code: "BACKEND_UNAVAILABLE",
         message:
           error instanceof Error ? error.message : "Asset service unavailable",
       },

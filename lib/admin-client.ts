@@ -1,6 +1,7 @@
 "use client";
 
 import type { AdminError, AdminPagedResult } from "@/types/admin";
+import { adminErrorInfo, resolveAdminErrorCode, type AdminErrorInfo } from "@/lib/admin-errors-bn";
 
 function csrfToken() {
   if (typeof document === "undefined") return "";
@@ -8,10 +9,33 @@ function csrfToken() {
 }
 
 export class AdminRequestError extends Error {
-  constructor(message: string, public readonly requestId?: string, public readonly errors?: string[]) {
-    super(requestId ? `${message} (Request ${requestId})` : message);
+  /** Stable code from the backend (or NETWORK_ERROR / BACKEND_UNAVAILABLE …). */
+  public readonly code: string;
+  /** Plain-Bangla explanation of what happened and what to do next. */
+  public readonly info: AdminErrorInfo;
+  /** Original (English) backend message, for support and logs. */
+  public readonly rawMessage: string;
+
+  constructor(
+    rawMessage: string,
+    public readonly requestId?: string,
+    public readonly errors?: string[],
+    options: { code?: string; status?: number; fields?: Record<string, string[]> } = {},
+  ) {
+    const code = resolveAdminErrorCode(options.code, options.status);
+    const info = adminErrorInfo(code);
+    // message is shown by existing toasts/error views, so make it Bangla.
+    super(`${info.title} — ${info.next}`);
     this.name = "AdminRequestError";
+    this.code = code;
+    this.info = info;
+    this.rawMessage = rawMessage;
+    this.status = options.status;
+    this.fields = options.fields;
   }
+
+  public readonly status?: number;
+  public readonly fields?: Record<string, string[]>;
 }
 
 async function adminResponse<T>(path: string, init: RequestInit = {}) {
@@ -25,15 +49,26 @@ async function adminResponse<T>(path: string, init: RequestInit = {}) {
     if (!headers.has("Idempotency-Key")) headers.set("Idempotency-Key", crypto.randomUUID());
     if (!headers.has("X-Request-Id")) headers.set("X-Request-Id", crypto.randomUUID());
   }
-  const response = await fetch(`/api/admin${path}`, {
-    ...init,
-    credentials: "include",
-    cache: "no-store",
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`/api/admin${path}`, {
+      ...init,
+      credentials: "include",
+      cache: "no-store",
+      headers,
+    });
+  } catch (error) {
+    throw new AdminRequestError(error instanceof Error ? error.message : "Network error", undefined, undefined, { code: "NETWORK_ERROR", status: 0 });
+  }
   const body = (await response.json().catch(() => null)) as ({ data?: T; meta?: { page?: number; limit?: number; total?: number } } & AdminError) | null;
-  const requestId = response.headers.get("x-request-id") || undefined;
-  if (!response.ok) throw new AdminRequestError(body?.message || `Admin request failed (${response.status})`, requestId, body?.errors);
+  const requestId = body?.request_id || response.headers.get("x-request-id") || undefined;
+  if (!response.ok) {
+    throw new AdminRequestError(body?.message || `Admin request failed (${response.status})`, requestId, body?.errors, {
+      code: body?.code ?? (body === null ? "BAD_BACKEND_RESPONSE" : undefined),
+      status: response.status,
+      fields: body?.fields,
+    });
+  }
   return { body, requestId };
 }
 

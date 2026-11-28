@@ -51,6 +51,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { adminClient } from "@/lib/admin-client";
+import { notifyAdminError } from "@/lib/admin-error-notify";
 import { canManageGames } from "@/lib/admin-permissions";
 import type {
   AdminApproval,
@@ -170,9 +171,7 @@ export function GreedyAdminPanel() {
       await refresh();
     },
     onError: (reason) =>
-      toast.error(
-        reason instanceof Error ? reason.message : "Runtime action failed",
-      ),
+      notifyAdminError(reason),
   });
 
   const publish = useMutation({
@@ -188,9 +187,7 @@ export function GreedyAdminPanel() {
       await refresh();
     },
     onError: (reason) =>
-      toast.error(
-        reason instanceof Error ? reason.message : "Publish request failed",
-      ),
+      notifyAdminError(reason),
   });
   const decide = useMutation({
     mutationFn: ({
@@ -208,9 +205,7 @@ export function GreedyAdminPanel() {
       await refresh();
     },
     onError: (reason) =>
-      toast.error(
-        reason instanceof Error ? reason.message : "Approval action failed",
-      ),
+      notifyAdminError(reason),
   });
   const applyApproved = useMutation({
     mutationFn: adminClient.publishApproved,
@@ -219,11 +214,7 @@ export function GreedyAdminPanel() {
       await refresh();
     },
     onError: (reason) =>
-      toast.error(
-        reason instanceof Error
-          ? reason.message
-          : "Approved configuration could not be applied",
-      ),
+      notifyAdminError(reason),
   });
 
   async function save(payload: CreateAdminConfigInput) {
@@ -269,8 +260,7 @@ export function GreedyAdminPanel() {
       <Alert variant="destructive">
         <AlertTitle>Greedy administration is unavailable</AlertTitle>
         <AlertDescription>
-          {(runtime.error || (configs.error as Error))?.message ||
-            "The backend could not be reached."}
+          {(runtime.error || configs.error)?.message || "সার্ভারে সংযোগ পাওয়া যায়নি।"}
         </AlertDescription>
       </Alert>
     );

@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { adminClient } from "@/lib/admin-client";
+import { notifyAdminError } from "@/lib/admin-error-notify";
 import type { PlatformAppRecord } from "@/types/admin";
 
 interface WalletDiagnosticsModalProps {
@@ -60,7 +61,7 @@ export function WalletDiagnosticsModal({
         toast.error("One or more integration checks failed");
       }
     } catch (err: any) {
-      toast.error(err.message || "Failed to execute wallet test suite");
+      notifyAdminError(err);
     } finally {
       setRunning(false);
     }

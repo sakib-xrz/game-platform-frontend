@@ -168,7 +168,7 @@ export type TeenPattiConfigValidationPreview = {
   decks: string[];
 };
 
-export type AdminError = { message?: string; errors?: string[] };
+export type AdminError = { message?: string; errors?: string[]; code?: string; fields?: Record<string, string[]>; request_id?: string };
 export type AdminPaged<T> = T[];
 export type AdminPageMeta = { page: number; limit: number; total: number };
 export type AdminPagedResult<T> = { data: T[]; meta: AdminPageMeta };

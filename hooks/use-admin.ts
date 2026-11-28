@@ -11,7 +11,7 @@ export function useAdminConfigs() {
   return useQuery({ queryKey: ["admin", "configs"], queryFn: adminClient.configs, staleTime: 15_000 });
 }
 
-export function useAdminAction(action: () => Promise<unknown>, invalidate: string[] = ["admin", "runtime"]) {
+export function useAdminAction(action: () => Promise<unknown>, invalidate: string[] = ["runtime"]) {
   const queryClient = useQueryClient();
   return useMutation({ mutationFn: action, onSuccess: async () => { await Promise.all(invalidate.map((key) => queryClient.invalidateQueries({ queryKey: ["admin", key] }))); } });
 }

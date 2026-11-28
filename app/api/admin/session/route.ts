@@ -6,6 +6,7 @@ import {
   setSessionCookies,
 } from "@/lib/admin-session";
 import {
+  AdminLoginError,
   fetchAdminIdentity,
   forwardMutationHeaders,
   loginAdmin,
@@ -17,13 +18,13 @@ export async function GET() {
   const session = await currentAdminSession();
   if (!session)
     return NextResponse.json(
-      { message: "Admin authentication required" },
+      { code: "ADMIN_AUTH_REQUIRED", message: "Admin authentication required" },
       { status: 401 },
     );
   const identity = await fetchAdminIdentity(session);
   if (!identity)
     return NextResponse.json(
-      { message: "Admin session expired" },
+      { code: "ADMIN_SESSION_EXPIRED", message: "Admin session expired" },
       { status: 401 },
     );
   return NextResponse.json({
@@ -39,7 +40,7 @@ export async function POST(request: Request) {
   } | null;
   if (!body?.email || !body.password)
     return NextResponse.json(
-      { message: "Email and password are required" },
+      { code: "VALIDATION_FAILED", message: "Email and password are required" },
       { status: 400 },
     );
   try {
@@ -58,11 +59,18 @@ export async function POST(request: Request) {
     setSessionCookies(response, result.token, newCsrfToken(), result.maxAge);
     return response;
   } catch (error) {
+    if (error instanceof AdminLoginError) {
+      return NextResponse.json(
+        { code: error.code, message: error.message },
+        { status: error.status >= 400 ? error.status : 401 },
+      );
+    }
     return NextResponse.json(
       {
+        code: "BACKEND_UNAVAILABLE",
         message: error instanceof Error ? error.message : "Admin login failed",
       },
-      { status: 401 },
+      { status: 502 },
     );
   }
 }
