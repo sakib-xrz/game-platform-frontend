@@ -5220,9 +5220,18 @@ body:has(.game-select-page) {
   font-variant-numeric: tabular-nums;
   color: var(--color-navy);
 }
-.admin-console :focus-visible {
-  outline: 2px solid var(--color-coin);
-  outline-offset: 2px;
+/* In the base layer so component utilities (e.g. outline-none on menu items,
+   which show focus with a background instead) can override it. */
+@layer base {
+  .admin-console :focus-visible {
+    outline: 2px solid var(--color-coin);
+    outline-offset: 2px;
+  }
+  /* Menu and list items mark the active row with a background, not an outline. */
+  .admin-console [role="option"]:focus-visible,
+  .admin-console [role="menuitem"]:focus-visible {
+    outline: none;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .admin-console *,
