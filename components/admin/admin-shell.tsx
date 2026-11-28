@@ -27,6 +27,7 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTi
 import { adminClient, adminFetch } from "@/lib/admin-client";
 import { hasAdminPermission, roleLabel, type AdminPermission } from "@/lib/admin-permissions";
 import { formatRelative } from "@/lib/admin-format";
+import { BrandLockup } from "@/components/admin/brand";
 import { cn } from "@/lib/utils";
 import type { AdminApproval, AdminIdentity } from "@/types/admin";
 
@@ -135,12 +136,8 @@ function Navigation({ pathname, identity, mobile = false }: { pathname: string; 
 
 function Brand() {
   return (
-    <div className="flex h-16 items-center gap-3 px-6">
-      <span className="grid size-9 place-items-center rounded-xl bg-coin text-base font-bold text-white">গে</span>
-      <div className="min-w-0">
-        <p className="truncate font-semibold text-white">গেম প্ল্যাটফর্ম</p>
-        <p className="text-xs text-white/60">অ্যাডমিন প্যানেল</p>
-      </div>
+    <div className="flex h-16 items-center px-6">
+      <BrandLockup />
     </div>
   );
 }

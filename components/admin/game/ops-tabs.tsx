@@ -46,43 +46,37 @@ function PlayerLookup({ slug }: { slug: GameSlug }) {
   );
 }
 
+/** How many of the newest rounds the console shows. Older rounds are not loaded. */
+const LATEST_ROUNDS = 40;
+
 export function RoundsTab({ slug }: { slug: GameSlug }) {
   const can = permissionsFor(useAdminIdentity().role);
-  const [page, setPage] = useState(1);
   const rounds = useQuery({
-    queryKey: ["game-ops", slug, "rounds", page],
-    queryFn: () => adminClient.gameOps(slug).rounds(`?page=${page}&limit=20`),
-    refetchInterval: page === 1 ? 10_000 : false,
+    queryKey: ["game-ops", slug, "rounds", "latest"],
+    queryFn: () => adminClient.gameOps(slug).rounds(`?page=1&limit=${LATEST_ROUNDS}`),
+    refetchInterval: 10_000,
     placeholderData: keepPreviousData,
   });
-  const total = rounds.data?.meta.total ?? 0;
-  const pages = Math.max(1, Math.ceil(total / 20));
   return (
     <div className="space-y-6">
-      <Section title="রাউন্ডসমূহ" description="সবচেয়ে নতুন রাউন্ড উপরে। প্রথম পেজ প্রতি 10 সেকেন্ডে আপডেট হয়।">
-        {rounds.isError && <AdminErrorAlert error={rounds.error} onRetry={() => void rounds.refetch()} compact />}
-        <ResponsiveTable<AdminRoundSummary>
-          rows={rounds.data?.data ?? []}
-          rowKey={(row) => row.id}
-          loading={rounds.isLoading}
-          empty={<EmptyState title="এখনো কোনো রাউন্ড হয়নি" />}
-          columns={[
-            { key: "round", header: "রাউন্ড", primary: true, cell: (row) => <span className="font-semibold">#{row.round_number}</span> },
-            { key: "status", header: "অবস্থা", cell: (row) => <span className={cn("rounded-full px-2 py-0.5 text-sm", row.status === "cancelled" ? "bg-loss-soft text-loss" : "bg-paper")}>{ROUND_STATUS_BN[row.status] ?? row.status}</span> },
-            { key: "winner", header: "বিজয়ী", cell: (row) => row.result?.winning_option?.name ?? "—" },
-            { key: "bets", header: "বেট সংখ্যা", align: "right", cell: (row) => formatCount(row._count.bets) },
-            { key: "when", header: "শুরু", cell: (row) => <span className="text-sm text-muted">{formatDateTime(row.betting_started_at)}</span> },
-            { key: "reason", header: "বাতিলের কারণ", hideOnMobile: true, cell: (row) => row.cancellation_reason ?? "—" },
-          ]}
-        />
-        {total > 20 && (
-          <div className="mt-4 flex items-center justify-between text-sm">
-            <span className="text-muted">মোট {formatCount(total)} রাউন্ড · পেজ {page} / {pages}</span>
-            <span className="flex gap-2">
-              <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)} className="h-9 rounded-lg border border-line bg-white px-3 disabled:opacity-40">আগের</button>
-              <button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)} className="h-9 rounded-lg border border-line bg-white px-3 disabled:opacity-40">পরের</button>
-            </span>
-          </div>
+      <Section title="সর্বশেষ রাউন্ড" description={`সবচেয়ে নতুন ${LATEST_ROUNDS}টি রাউন্ড, নতুনটা উপরে। প্রতি 10 সেকেন্ডে আপডেট হয়।`}>
+        {rounds.isError ? (
+          <AdminErrorAlert error={rounds.error} onRetry={() => void rounds.refetch()} compact />
+        ) : (
+          <ResponsiveTable<AdminRoundSummary>
+            rows={rounds.data?.data ?? []}
+            rowKey={(row) => row.id}
+            loading={rounds.isLoading}
+            empty={<EmptyState title="এখনো কোনো রাউন্ড হয়নি" description="গেম চালু করলে প্রথম রাউন্ড এখানে দেখাবে।" />}
+            columns={[
+              { key: "round", header: "রাউন্ড", primary: true, cell: (row) => <span className="font-semibold">#{row.round_number}</span> },
+              { key: "status", header: "অবস্থা", cell: (row) => <span className={cn("rounded-full px-2 py-0.5 text-sm", row.status === "cancelled" ? "bg-loss-soft text-loss" : "bg-paper")}>{ROUND_STATUS_BN[row.status] ?? row.status}</span> },
+              { key: "winner", header: "বিজয়ী", cell: (row) => row.result?.winning_option?.name ?? "—" },
+              { key: "bets", header: "বেট সংখ্যা", align: "right", cell: (row) => formatCount(row._count.bets) },
+              { key: "when", header: "শুরু", cell: (row) => <span className="text-sm text-muted">{formatDateTime(row.betting_started_at)}</span> },
+              { key: "reason", header: "বাতিলের কারণ", hideOnMobile: true, cell: (row) => row.cancellation_reason ?? "—" },
+            ]}
+          />
         )}
       </Section>
       {can["wallet.read"] && <PlayerLookup slug={slug} />}
