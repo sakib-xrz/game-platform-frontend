@@ -26,7 +26,7 @@ import {
   formatDateTimeBn,
   validateProfitSettings,
 } from "@/lib/house-profit-labels";
-import { hasAdminPermission } from "@/lib/admin-permissions";
+import { hasAdminPermission, isApprovalExempt } from "@/lib/admin-permissions";
 import type { AdminApproval, HouseProfitGameCode, HouseProfitSettings } from "@/types/admin";
 
 const ACTION = "house_profit.update";
@@ -49,6 +49,7 @@ export function HouseProfitSettingsCard() {
   const session = useQuery({ queryKey: ["admin", "session"], queryFn: adminClient.session, staleTime: 60_000 });
   const canManage = session.data ? hasAdminPermission(session.data.identity.role, "house_profit.manage") : false;
   const myId = session.data?.identity.id;
+  const instant = isApprovalExempt(session.data?.identity.role);
 
   const config = useQuery({ queryKey: ["house-profit-config", game], queryFn: () => adminClient.houseProfit.config(game) });
   const history = useQuery({ queryKey: ["house-profit-history", game], queryFn: () => adminClient.houseProfit.history(game) });
@@ -92,8 +93,9 @@ export function HouseProfitSettingsCard() {
   const submit = useMutation({
     mutationFn: (payload: { config?: Partial<HouseProfitSettings>; reset_to_default?: boolean }) =>
       adminClient.houseProfit.requestUpdate(game, { ...payload, reason: reason.trim() }),
-    onSuccess: async () => {
-      toast.success("পরিবর্তনের অনুরোধ পাঠানো হয়েছে", { description: "আরেকজন অ্যাডমিন অনুমোদন দিলে নিচের “অপেক্ষমাণ অনুরোধ” থেকে “চালু করুন” চাপুন।" });
+    onSuccess: async (result) => {
+      if (result.status === "applied") toast.success("নতুন সেটিং চালু হয়েছে", { description: "সুপার অ্যাডমিন হিসেবে অনুমোদন লাগেনি। পরের রাউন্ড থেকে নতুন নিয়ম কাজ করবে।" });
+      else toast.success("পরিবর্তনের অনুরোধ পাঠানো হয়েছে", { description: "আরেকজন অ্যাডমিন অনুমোদন দিলে নিচের “অপেক্ষমাণ অনুরোধ” থেকে “চালু করুন” চাপুন।" });
       setReason("");
       await refresh();
     },
@@ -124,8 +126,9 @@ export function HouseProfitSettingsCard() {
 
   const restore = useMutation({
     mutationFn: (auditId: string) => adminClient.houseProfit.requestRestore(game, auditId, reason.trim() || "আগের সেটিংয়ে ফেরত"),
-    onSuccess: async () => {
-      toast.success("আগের সেটিংয়ে ফেরানোর অনুরোধ পাঠানো হয়েছে", { description: "অনুমোদনের পর “চালু করুন” চাপুন।" });
+    onSuccess: async (result) => {
+      if (result.status === "applied") toast.success("আগের সেটিং আবার চালু হয়েছে");
+      else toast.success("আগের সেটিংয়ে ফেরানোর অনুরোধ পাঠানো হয়েছে", { description: "অনুমোদনের পর “চালু করুন” চাপুন।" });
       await refresh();
     },
     onError: (error) => notifyAdminError(error),
@@ -189,7 +192,7 @@ export function HouseProfitSettingsCard() {
           <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
             <div>
               <CardTitle className="flex items-center gap-2 text-lg"><ShieldAlert className="size-5 text-indigo-600" /> লাভ-লসের নিয়ম</CardTitle>
-              <CardDescription>প্রতিটি পরিবর্তন আরেকজন অ্যাডমিনের অনুমোদনের পর চালু হয়। চালু হলে পরের রাউন্ড থেকে কাজ করে।</CardDescription>
+              <CardDescription>{instant ? "আপনি সুপার অ্যাডমিন — সেভ করলেই সাথে সাথে চালু হবে, কারো অনুমোদন লাগবে না।" : "প্রতিটি পরিবর্তন আরেকজন অ্যাডমিনের অনুমোদনের পর চালু হয়।"} চালু হলে পরের রাউন্ড থেকে কাজ করে।</CardDescription>
             </div>
             <div className="w-full md:w-72">
               <AdminSelect label="গেম বেছে নিন" value={game} onValueChange={(next) => setGame(next as HouseProfitGameCode)} options={GAME_CODES.map((code) => ({ value: code, label: GAME_NAMES_BN[code] }))} />
@@ -223,7 +226,7 @@ export function HouseProfitSettingsCard() {
                   {!hasChanges && <p className="text-xs text-slate-500">কোনো ঘর এখনো বদলানো হয়নি।</p>}
                   <div className="flex flex-wrap gap-2">
                     <Button disabled={!hasChanges || hasErrors || !reasonOk || submit.isPending} onClick={() => submit.mutate({ config: changed })}>
-                      {submit.isPending ? <Loader2 className="animate-spin" /> : <Send />} অনুমোদনের জন্য পাঠান
+                      {submit.isPending ? <Loader2 className="animate-spin" /> : <Send />} {instant ? "সেভ করে চালু করুন" : "অনুমোদনের জন্য পাঠান"}
                     </Button>
                     <Button variant="outline" disabled={!hasChanges} onClick={() => setForm(config.data!.config)}><RotateCcw /> বদল বাতিল</Button>
                     {game !== "default" && config.data.source === "game" && (
@@ -280,7 +283,7 @@ export function HouseProfitSettingsCard() {
       <Card className="border-slate-200 shadow-sm">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg"><History className="size-5" /> পরিবর্তনের ইতিহাস — {GAME_NAMES_BN[game]}</CardTitle>
-          <CardDescription>কে কখন কী বদলেছেন। কোনো পরিবর্তনের আগের অবস্থায় ফিরতে “আগের সেটিংয়ে ফেরান” চাপুন (এটিও অনুমোদন লাগবে)।</CardDescription>
+          <CardDescription>কে কখন কী বদলেছেন। কোনো পরিবর্তনের আগের অবস্থায় ফিরতে “আগের সেটিংয়ে ফেরান” চাপুন{instant ? "" : " (এটিও অনুমোদন লাগবে)"}।</CardDescription>
         </CardHeader>
         <CardContent className="space-y-2">
           {history.isError && <AdminErrorAlert error={history.error} onRetry={() => void history.refetch()} compact />}

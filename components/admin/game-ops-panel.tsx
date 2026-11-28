@@ -121,7 +121,7 @@ export function GameOpsPanel({ slug, gameName }: { slug: GameSlug; gameName: str
         </Card>
 
         <Card className="border-slate-200 shadow-sm">
-          <CardHeader><CardTitle className="flex items-center gap-2 text-lg"><Ban className="size-5 text-rose-600" /> চলতি রাউন্ড বাতিল</CardTitle><CardDescription>ফলাফল প্রকাশের আগে বাতিল করলে সব বেট প্লেয়ারকে ফেরত দেওয়া হয়। বেট বেশি হলে আরেকজন অ্যাডমিনের অনুমোদন লাগে।</CardDescription></CardHeader>
+          <CardHeader><CardTitle className="flex items-center gap-2 text-lg"><Ban className="size-5 text-rose-600" /> চলতি রাউন্ড বাতিল</CardTitle><CardDescription>ফলাফল প্রকাশের আগে বাতিল করলে সব বেট প্লেয়ারকে ফেরত দেওয়া হয়। বেট বেশি হলে আরেকজন অ্যাডমিনের অনুমোদন লাগে (সুপার অ্যাডমিনের লাগে না)।</CardDescription></CardHeader>
           <CardContent className="space-y-3">
             <Textarea value={cancelReason} onChange={(event) => setCancelReason(event.target.value)} placeholder="বাতিলের কারণ (যেমন: সার্ভারে সমস্যা, ভুল কনফিগ)" />
             <ConfirmDialog

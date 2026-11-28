@@ -478,7 +478,7 @@ export function TeenPattiAdminPanel() {
         <CardHeader>
           <CardTitle>তিন পাত্তি পাবলিশ অনুমোদন</CardTitle>
           <CardDescription>
-            পাবলিশ করতে আরেকজন যোগ্য অ্যাডমিনের অনুমোদন লাগে। অনুমোদনের পর অনুরোধকারী এখান থেকে চালু করতে পারেন।
+            পাবলিশ করতে আরেকজন যোগ্য অ্যাডমিনের অনুমোদন লাগে (সুপার অ্যাডমিনের লাগে না)। অনুমোদনের পর অনুরোধকারী এখান থেকে চালু করতে পারেন।
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -621,7 +621,7 @@ export function TeenPattiAdminPanel() {
               Publish configuration v{publishTarget?.version}
             </DialogTitle>
             <DialogDescription>
-              পুরো ড্রাফটটি অনুমোদনের জন্য পাঠানো হবে। অনুমোদিত হয়ে চালু হলে প্লেয়ারদের তিন পাত্তিতে নতুন সেটিং দেখাবে।
+              পুরো ড্রাফটটি অনুমোদনের জন্য পাঠানো হবে (সুপার অ্যাডমিন হলে অনুমোদন ছাড়াই সাথে সাথে পাবলিশ হবে)। অনুমোদিত হয়ে চালু হলে প্লেয়ারদের তিন পাত্তিতে নতুন সেটিং দেখাবে।
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

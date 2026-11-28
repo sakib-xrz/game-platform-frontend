@@ -26,23 +26,6 @@ export const ADMIN_PERMISSIONS = [
 
 export type AdminPermission = (typeof ADMIN_PERMISSIONS)[number];
 
-const PLATFORM_SUPER_ADMIN_PERMISSIONS = [
-  "dashboard.read",
-  "admin.manage",
-  "approval.read",
-  "approval.decide",
-  "audit.read",
-  "game.read",
-  "game.runtime.control",
-  "house_profit.manage",
-  "wallet.read",
-  "wallet.adjust.create",
-  "wallet.adjust.approve",
-  "platform.app.read",
-  "platform.app.manage",
-  "platform.user.read",
-] as const satisfies readonly AdminPermission[];
-
 const GAME_OPERATOR_PERMISSIONS = [
   "dashboard.read",
   "approval.read",
@@ -60,7 +43,8 @@ const GAME_OPERATOR_PERMISSIONS = [
 
 const ROLE_PERMISSIONS: Record<AdminRole, readonly AdminPermission[]> = {
   dev_super_admin: ADMIN_PERMISSIONS,
-  super_admin: PLATFORM_SUPER_ADMIN_PERMISSIONS,
+  // Super admins can do everything a dev super admin can.
+  super_admin: ADMIN_PERMISSIONS,
   game_operator: GAME_OPERATOR_PERMISSIONS,
   finance_operator: [
     "approval.read",
@@ -121,4 +105,9 @@ const ROLE_LABELS_BN: Record<AdminRole, string> = {
 
 export function roleLabel(role: AdminRole): string {
   return ROLE_LABELS_BN[role] ?? role.replaceAll("_", " ");
+}
+
+/** Super admins act immediately: no second-admin approval (mirrors the backend). */
+export function isApprovalExempt(role?: AdminRole | null): boolean {
+  return role === "dev_super_admin" || role === "super_admin";
 }

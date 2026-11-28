@@ -675,6 +675,9 @@ export type HouseProfitConfig = {
   config: HouseProfitSettings;
 };
 
+/** Super admin changes apply immediately; others wait for approval. */
+export type HouseProfitChangeResult = PendingApprovalResult | (HouseProfitConfig & { status: "applied" });
+
 export type PendingApprovalResult = {
   status: "pending_approval";
   approval_id: string;
