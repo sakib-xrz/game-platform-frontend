@@ -55,18 +55,18 @@ export function PlatformUsersAdminPanel() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-sm font-medium text-slate-500">Platform integration</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight">Platform Users</h1>
+        <p className="text-sm font-medium text-slate-500">প্ল্যাটফর্ম ইন্টিগ্রেশন</p>
+        <h1 className="mt-1 text-3xl font-bold tracking-tight">প্ল্যাটফর্ম ইউজার</h1>
         <p className="mt-2 max-w-2xl text-sm text-slate-500">
-          Browse users synced from partner apps, review balances, and inspect coin deposit and withdrawal history.
+          পার্টনার অ্যাপ থেকে আসা ইউজারদের দেখুন, ব্যালান্স আর কয়েন জমা-তোলার ইতিহাস দেখুন।
         </p>
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(380px,.8fr)]">
         <Card>
           <CardHeader>
-            <CardTitle>Synced users</CardTitle>
-            <CardDescription>Search by external user ID, email, or display name.</CardDescription>
+            <CardTitle>ইউজার তালিকা</CardTitle>
+            <CardDescription>এক্সটার্নাল আইডি, ইমেইল বা নাম দিয়ে খুঁজুন।</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex flex-col gap-3 sm:flex-row">
@@ -79,7 +79,7 @@ export function PlatformUsersAdminPanel() {
                     setSearch(event.target.value);
                     setPage(1);
                   }}
-                  placeholder="Search users…"
+                  placeholder="ইউজার খুঁজুন…"
                 />
               </div>
               <Select
@@ -90,10 +90,10 @@ export function PlatformUsersAdminPanel() {
                 }}
               >
                 <SelectTrigger className="w-full sm:w-56">
-                  <SelectValue placeholder="All apps" />
+                  <SelectValue placeholder="সব অ্যাপ" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All apps</SelectItem>
+                  <SelectItem value="all">সব অ্যাপ</SelectItem>
                   {(apps.data || []).map((app) => (
                     <SelectItem key={app.id} value={app.id}>
                       {app.app_name}
@@ -112,11 +112,11 @@ export function PlatformUsersAdminPanel() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>User</TableHead>
-                      <TableHead>External ID</TableHead>
-                      <TableHead>App</TableHead>
-                      <TableHead>Balance</TableHead>
-                      <TableHead>Status</TableHead>
+                      <TableHead>ইউজার</TableHead>
+                      <TableHead>এক্সটার্নাল আইডি</TableHead>
+                      <TableHead>অ্যাপ</TableHead>
+                      <TableHead>ব্যালান্স</TableHead>
+                      <TableHead>অবস্থা</TableHead>
                       <TableHead />
                     </TableRow>
                   </TableHeader>
@@ -162,7 +162,7 @@ export function PlatformUsersAdminPanel() {
                   </span>
                   <div className="flex gap-2">
                     <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>
-                      Previous
+                      আগের
                     </Button>
                     <Button
                       size="sm"
@@ -170,14 +170,14 @@ export function PlatformUsersAdminPanel() {
                       disabled={page >= totalPages}
                       onClick={() => setPage((value) => value + 1)}
                     >
-                      Next
+                      পরের
                     </Button>
                   </div>
                 </div>
               </>
             ) : (
               <div className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
-                No platform users match this search.
+                এই খোঁজে কোনো ইউজার পাওয়া যায়নি।
               </div>
             )}
           </CardContent>
@@ -185,9 +185,9 @@ export function PlatformUsersAdminPanel() {
 
         <Card>
           <CardHeader>
-            <CardTitle>User detail & ledger</CardTitle>
+            <CardTitle>ইউজারের বিস্তারিত ও লেনদেন</CardTitle>
             <CardDescription>
-              {selected ? `${selected.display_name} (${selected.external_user_id})` : "Select a user to inspect ledger entries."}
+              {selected ? `${selected.display_name} (${selected.external_user_id})` : "লেনদেন দেখতে একজন ইউজার বেছে নিন।"}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -196,7 +196,7 @@ export function PlatformUsersAdminPanel() {
                 <div className="rounded-xl bg-slate-950 p-5 text-white">
                   <div className="flex items-center gap-2 text-sm text-slate-300">
                     <Users className="size-4" />
-                    Current balance
+                    বর্তমান ব্যালান্স
                   </div>
                   <p className="mt-2 text-3xl font-bold">
                     {selected.balance} <span className="text-base text-slate-400">{selected.currency}</span>
@@ -208,27 +208,27 @@ export function PlatformUsersAdminPanel() {
 
                 <div className="grid gap-2 text-sm">
                   <div className="flex justify-between gap-3">
-                    <span className="text-slate-500">External ID</span>
+                    <span className="text-slate-500">এক্সটার্নাল আইডি</span>
                     <code className="truncate rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-800">
                       {selected.external_user_id}
                     </code>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <span className="text-slate-500">Internal ID</span>
+                    <span className="text-slate-500">ইন্টারনাল আইডি</span>
                     <span className="truncate font-mono text-xs">{selected.id}</span>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <span className="text-slate-500">Email</span>
+                    <span className="text-slate-500">ইমেইল</span>
                     <span>{selected.email}</span>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <span className="text-slate-500">Updated</span>
+                    <span className="text-slate-500">আপডেট</span>
                     <span>{new Date(selected.updated_at).toLocaleString()}</span>
                   </div>
                 </div>
 
                 <div>
-                  <p className="mb-3 text-sm font-medium">Coin ledger</p>
+                  <p className="mb-3 text-sm font-medium">কয়েনের লেনদেন</p>
                   {ledger.isLoading ? (
                     <div className="grid min-h-24 place-items-center">
                       <Loader2 className="animate-spin text-slate-400" />
@@ -262,7 +262,7 @@ export function PlatformUsersAdminPanel() {
                       ))}
                     </div>
                   ) : (
-                    <p className="text-sm text-slate-500">No coin movements recorded for this user yet.</p>
+                    <p className="text-sm text-slate-500">এই ইউজারের এখনো কোনো কয়েন লেনদেন নেই।</p>
                   )}
                 </div>
               </div>
@@ -270,8 +270,8 @@ export function PlatformUsersAdminPanel() {
               <div className="grid min-h-80 place-items-center rounded-xl border border-dashed border-slate-300 text-center">
                 <div>
                   <UserRound className="mx-auto size-8 text-slate-400" />
-                  <p className="mt-3 text-sm font-medium">No user selected</p>
-                  <p className="mt-1 text-xs text-slate-500">Choose a synced user from the list.</p>
+                  <p className="mt-3 text-sm font-medium">কোনো ইউজার বাছাই হয়নি</p>
+                  <p className="mt-1 text-xs text-slate-500">তালিকা থেকে একজন ইউজার বেছে নিন।</p>
                 </div>
               </div>
             )}

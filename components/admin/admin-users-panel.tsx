@@ -92,16 +92,16 @@ export function AdminUsersPanel() {
   const create = useMutation({
     mutationFn: () => {
       if (!createForm.email.trim()) {
-        throw new Error("Email is mandatory");
+        throw new Error("ইমেইল দিতে হবে");
       }
       if (!createForm.display_name.trim()) {
-        throw new Error("Display name is mandatory");
+        throw new Error("নাম দিতে হবে");
       }
       if (!createForm.platform_app_id.trim()) {
-        throw new Error("Platform app selection is mandatory");
+        throw new Error("একটি প্ল্যাটফর্ম অ্যাপ বেছে নিতে হবে");
       }
       if (!createForm.password) {
-        throw new Error("Temporary password is mandatory");
+        throw new Error("অস্থায়ী পাসওয়ার্ড দিতে হবে");
       }
       return adminClient.createAdminUser({
         email: createForm.email.trim(),
@@ -112,7 +112,7 @@ export function AdminUsersPanel() {
       });
     },
     onSuccess: async () => {
-      toast.success("Admin account created and assigned to platform app");
+      toast.success("অ্যাডমিন অ্যাকাউন্ট তৈরি হয়েছে");
       setCreateOpen(false);
       setCreateForm(emptyCreateForm());
       await refresh();
@@ -125,7 +125,7 @@ export function AdminUsersPanel() {
     mutationFn: ({ record, status }: { record: AdminUserRecord; status: AdminUserRecord["status"] }) =>
       adminClient.updateAdminUser(record.id, { status }),
     onSuccess: async () => {
-      toast.success("Admin account updated");
+      toast.success("অ্যাডমিন অ্যাকাউন্ট আপডেট হয়েছে");
       await refresh();
     },
     onError: (reason) =>
@@ -135,7 +135,7 @@ export function AdminUsersPanel() {
   const reset = useMutation({
     mutationFn: () => adminClient.resetAdminUserPassword(resetTarget!.id, resetPassword),
     onSuccess: async () => {
-      toast.success("Password reset and sessions revoked");
+      toast.success("পাসওয়ার্ড রিসেট হয়েছে, সব সেশন বন্ধ করা হয়েছে");
       setResetTarget(null);
       setResetPassword("");
       await refresh();
@@ -147,7 +147,7 @@ export function AdminUsersPanel() {
   const revokeSessions = useMutation({
     mutationFn: (record: AdminUserRecord) => adminClient.revokeAdminUserSessions(record.id),
     onSuccess: async () => {
-      toast.success("Admin sessions revoked");
+      toast.success("অ্যাডমিনের সব সেশন বন্ধ করা হয়েছে");
       await refresh();
     },
     onError: (reason) =>
@@ -172,8 +172,8 @@ export function AdminUsersPanel() {
   if (!canManage) {
     return (
       <Alert variant="warning">
-        <AlertTitle>Access denied</AlertTitle>
-        <AlertDescription>You do not have permission to manage admin accounts.</AlertDescription>
+        <AlertTitle>অনুমতি নেই</AlertTitle>
+        <AlertDescription>আপনার অ্যাডমিন অ্যাকাউন্ট ব্যবস্থাপনার অনুমতি নেই।</AlertDescription>
       </Alert>
     );
   }
@@ -182,28 +182,28 @@ export function AdminUsersPanel() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-sm font-medium text-slate-500">Account administration</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight">Create Admin</h1>
+          <p className="text-sm font-medium text-slate-500">অ্যাকাউন্ট ব্যবস্থাপনা</p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight">অ্যাডমিন ব্যবস্থাপনা</h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-500">
-            Create and manage administrator accounts assigned to your registered platform apps.
+            প্ল্যাটফর্ম অ্যাপের জন্য অ্যাডমিন অ্যাকাউন্ট তৈরি ও পরিচালনা করুন।
           </p>
         </div>
         <Button onClick={openCreate}>
           <Plus />
-          Create admin
+          নতুন অ্যাডমিন
         </Button>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription>Visible accounts</CardDescription>
+            <CardDescription>মোট অ্যাকাউন্ট</CardDescription>
             <CardTitle className="text-3xl">{visibleAdmins.length}</CardTitle>
           </CardHeader>
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription>Active platform app admins</CardDescription>
+            <CardDescription>সক্রিয় অ্যাডমিন</CardDescription>
             <CardTitle className="text-3xl">
               {visibleAdmins.filter((item) => item.status === "active").length}
             </CardTitle>
@@ -211,7 +211,7 @@ export function AdminUsersPanel() {
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription>Platform apps available</CardDescription>
+            <CardDescription>প্ল্যাটফর্ম অ্যাপ</CardDescription>
             <CardTitle className="text-3xl">{(platformApps.data || []).length}</CardTitle>
           </CardHeader>
         </Card>
@@ -222,10 +222,10 @@ export function AdminUsersPanel() {
           <div>
             <CardTitle className="flex items-center gap-2">
               <UserCog className="size-5" />
-              Admin accounts
+              অ্যাডমিন অ্যাকাউন্ট
             </CardTitle>
             <CardDescription>
-              Administrators assigned to platform apps with console access.
+              প্যানেলে ঢোকার অনুমতিপ্রাপ্ত অ্যাডমিনরা।
             </CardDescription>
           </div>
           <Button variant="outline" size="sm" onClick={() => refresh()} disabled={admins.isFetching}>
@@ -237,16 +237,16 @@ export function AdminUsersPanel() {
           {admins.isLoading ? (
             <div className="flex items-center gap-2 text-sm text-slate-500">
               <Loader2 className="size-4 animate-spin" />
-              Loading admin accounts…
+              অ্যাডমিনদের তালিকা লোড হচ্ছে…
             </div>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Admin</TableHead>
-                  <TableHead>Assigned Platform App</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead>অ্যাডমিন</TableHead>
+                  <TableHead>নির্ধারিত অ্যাপ</TableHead>
+                  <TableHead>অবস্থা</TableHead>
+                  <TableHead className="text-right">কাজ</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -300,11 +300,11 @@ export function AdminUsersPanel() {
                             })
                           }
                         >
-                          {record.status === "active" ? "Disable" : "Enable"}
+                          {record.status === "active" ? "নিষ্ক্রিয় করুন" : "সক্রিয় করুন"}
                         </Button>
                         <Button variant="outline" size="sm" onClick={() => setResetTarget(record)}>
                           <KeyRound className="size-4" />
-                          Reset password
+                          পাসওয়ার্ড রিসেট
                         </Button>
                         <Button
                           variant="outline"
@@ -313,7 +313,7 @@ export function AdminUsersPanel() {
                           onClick={() => revokeSessions.mutate(record)}
                         >
                           <Shield className="size-4" />
-                          Revoke sessions
+                          সব সেশন বন্ধ করুন
                         </Button>
                       </div>
                     </TableCell>
@@ -328,15 +328,15 @@ export function AdminUsersPanel() {
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Create admin account</DialogTitle>
+            <DialogTitle>নতুন অ্যাডমিন অ্যাকাউন্ট</DialogTitle>
             <DialogDescription>
-              Assign the new administrator to a registered platform app. All fields are mandatory.
+              নতুন অ্যাডমিনকে একটি প্ল্যাটফর্ম অ্যাপে যুক্ত করুন। সব ঘর পূরণ করতে হবে।
             </DialogDescription>
           </DialogHeader>
           <form className="space-y-4" onSubmit={submitCreate}>
             <div className="space-y-2">
               <Label htmlFor="admin-email">
-                Email <span className="text-rose-500">*</span>
+                ইমেইল <span className="text-rose-500">*</span>
               </Label>
               <Input
                 id="admin-email"
@@ -349,12 +349,12 @@ export function AdminUsersPanel() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="admin-name">
-                Display name <span className="text-rose-500">*</span>
+                নাম <span className="text-rose-500">*</span>
               </Label>
               <Input
                 id="admin-name"
                 required
-                placeholder="e.g. John Doe"
+                placeholder="যেমন: রহিম উদ্দিন"
                 value={createForm.display_name}
                 onChange={(event) =>
                   setCreateForm((current) => ({ ...current, display_name: event.target.value }))
@@ -363,18 +363,18 @@ export function AdminUsersPanel() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="admin-platform-app">
-                Platform App <span className="text-rose-500">*</span>
+                প্ল্যাটফর্ম অ্যাপ <span className="text-rose-500">*</span>
               </Label>
               {platformApps.isLoading ? (
                 <div className="flex items-center gap-2 text-sm text-slate-500">
                   <Loader2 className="size-4 animate-spin" />
-                  Loading platform apps…
+                  অ্যাপের তালিকা লোড হচ্ছে…
                 </div>
               ) : (platformApps.data || []).length === 0 ? (
                 <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
                   No platform apps found. Please create a platform app first in the{" "}
                   <a href="/admin/apps" className="underline font-semibold text-white">
-                    Platform Apps
+                    প্ল্যাটফর্ম অ্যাপ
                   </a>{" "}
                   section.
                 </div>
@@ -387,7 +387,7 @@ export function AdminUsersPanel() {
                   required
                 >
                   <SelectTrigger id="admin-platform-app">
-                    <SelectValue placeholder="Select platform app" />
+                    <SelectValue placeholder="প্ল্যাটফর্ম অ্যাপ বেছে নিন" />
                   </SelectTrigger>
                   <SelectContent>
                     {(platformApps.data || []).map((app) => (
@@ -401,14 +401,14 @@ export function AdminUsersPanel() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="admin-password">
-                Temporary password <span className="text-rose-500">*</span>
+                অস্থায়ী পাসওয়ার্ড <span className="text-rose-500">*</span>
               </Label>
               <Input
                 id="admin-password"
                 type="password"
                 required
                 minLength={12}
-                placeholder="Min. 12 characters"
+                placeholder="কমপক্ষে ১২ অক্ষর"
                 value={createForm.password}
                 onChange={(event) =>
                   setCreateForm((current) => ({ ...current, password: event.target.value }))
@@ -431,14 +431,14 @@ export function AdminUsersPanel() {
       <Dialog open={Boolean(resetTarget)} onOpenChange={(open) => !open && setResetTarget(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Reset password</DialogTitle>
+            <DialogTitle>পাসওয়ার্ড রিসেট</DialogTitle>
             <DialogDescription>
               Set a new temporary password for {resetTarget?.display_name}. All active sessions will be revoked.
             </DialogDescription>
           </DialogHeader>
           <form className="space-y-4" onSubmit={submitReset}>
             <div className="space-y-2">
-              <Label htmlFor="reset-password">New temporary password</Label>
+              <Label htmlFor="reset-password">নতুন অস্থায়ী পাসওয়ার্ড</Label>
               <Input
                 id="reset-password"
                 type="password"
@@ -451,7 +451,7 @@ export function AdminUsersPanel() {
             <DialogFooter>
               <Button type="submit" disabled={reset.isPending}>
                 {reset.isPending ? <Loader2 className="animate-spin" /> : null}
-                Reset password
+                পাসওয়ার্ড রিসেট
               </Button>
             </DialogFooter>
           </form>

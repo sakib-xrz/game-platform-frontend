@@ -36,7 +36,7 @@ export function IntegrationGuideModal({
   const copyToClipboard = async (text: string, key: string) => {
     await navigator.clipboard.writeText(text);
     setCopiedKey(key);
-    toast.success("Snippet copied to clipboard");
+    toast.success("কোড কপি হয়েছে");
     setTimeout(() => setCopiedKey(null), 2500);
   };
 
@@ -257,7 +257,7 @@ function verifyGamesWebhook(req) {
             <DialogTitle>3rd-Party Integration Hub — {app.app_name}</DialogTitle>
           </div>
           <DialogDescription>
-            Everything you need to embed games into Android, iOS, Flutter, React Native, and Web with Automated Coin Sync.
+            Android, iOS, Flutter, React Native ও ওয়েবে গেম যুক্ত করার সব কোড — ডেভেলপার টিমের জন্য।
           </DialogDescription>
         </DialogHeader>
 
@@ -272,7 +272,7 @@ function verifyGamesWebhook(req) {
             onClick={() => setActiveTab("client")}
           >
             <Smartphone className="inline size-4 mr-1.5" />
-            Mobile App & Webview
+            মোবাইল অ্যাপ ও WebView
           </button>
           <button
             type="button"
@@ -284,7 +284,7 @@ function verifyGamesWebhook(req) {
             onClick={() => setActiveTab("token")}
           >
             <ShieldCheck className="inline size-4 mr-1.5" />
-            Backend Token Generator
+            ব্যাকএন্ডে টোকেন তৈরি
           </button>
           <button
             type="button"
@@ -296,7 +296,7 @@ function verifyGamesWebhook(req) {
             onClick={() => setActiveTab("wallet")}
           >
             <Terminal className="inline size-4 mr-1.5" />
-            Seamless Wallet Webhooks
+            সিমলেস ওয়ালেট API
           </button>
         </div>
 

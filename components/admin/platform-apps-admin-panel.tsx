@@ -144,7 +144,7 @@ export function PlatformAppsAdminPanel() {
       });
     },
     onSuccess: async (result) => {
-      toast.success(editing ? "App updated" : "App created");
+      toast.success(editing ? "অ্যাপ আপডেট হয়েছে" : "অ্যাপ তৈরি হয়েছে");
       setDialogOpen(false);
       setEditing(null);
       setForm(emptyForm());
@@ -163,7 +163,7 @@ export function PlatformAppsAdminPanel() {
   const remove = useMutation({
     mutationFn: (app: PlatformAppRecord) => adminClient.deletePlatformApp(app.id),
     onSuccess: async () => {
-      toast.success("App deleted");
+      toast.success("অ্যাপ মুছে ফেলা হয়েছে");
       setDeleteTarget(null);
       await refresh();
     },
@@ -174,7 +174,7 @@ export function PlatformAppsAdminPanel() {
   const rotateSecret = useMutation({
     mutationFn: (app: PlatformAppRecord) => adminClient.regeneratePlatformAppSigningSecret(app.id),
     onSuccess: async (result) => {
-      toast.success("Signing secret rotated");
+      toast.success("সাইনিং সিক্রেট বদলানো হয়েছে");
       if (result?.signing_secret) {
         setRevealedSecret({
           app_name: result.app_name,
@@ -201,7 +201,7 @@ export function PlatformAppsAdminPanel() {
       else window.open(res.launch_url, "_blank");
     },
     onSuccess: () => {
-      toast.success(`Game launched as user ${launchForm.userId.trim()}`);
+      toast.success(`ইউজার ${launchForm.userId.trim()} হিসেবে গেম খোলা হয়েছে`);
       setLaunchApp(null);
     },
     onError: (err: unknown, { tab }) => {
@@ -244,23 +244,23 @@ export function PlatformAppsAdminPanel() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-sm font-medium text-slate-500">Enterprise 3rd Party Provider</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight">Platform Apps & Integration</h1>
+          <p className="text-sm font-medium text-slate-500">হোস্ট অ্যাপ সংযোগ</p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight">প্ল্যাটফর্ম অ্যাপ ও ইন্টিগ্রেশন</h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-500">
-            Configure external host applications, enable automated coin sync (seamless wallet), generate launch tokens, and test webhooks.
+            বাইরের হোস্ট অ্যাপ যুক্ত করুন, স্বয়ংক্রিয় কয়েন সিঙ্ক (সিমলেস ওয়ালেট) চালু করুন, গেম খোলার টোকেন তৈরি করুন আর সংযোগ টেস্ট করুন।
           </p>
         </div>
         <div className="flex items-center gap-2">
           <Link href="/admin/integration">
             <Button variant="outline">
               <BookOpen className="mr-1.5 size-4 text-slate-500" />
-              Integration Docs
+              ইন্টিগ্রেশন গাইড
             </Button>
           </Link>
           {canManage && (
             <Button onClick={openCreate} className="bg-indigo-600 hover:bg-indigo-700">
               <Plus className="mr-1.5 size-4" />
-              Add platform app
+              নতুন অ্যাপ যোগ করুন
             </Button>
           )}
         </div>
@@ -268,9 +268,9 @@ export function PlatformAppsAdminPanel() {
 
       {!canManage && (
         <Alert variant="warning">
-          <AlertTitle>Read-only access</AlertTitle>
+          <AlertTitle>শুধু দেখার অনুমতি</AlertTitle>
           <AlertDescription>
-            Only super administrators can create, edit, or delete platform apps.
+            শুধু সুপার অ্যাডমিন অ্যাপ তৈরি, সম্পাদনা বা মুছতে পারেন।
           </AlertDescription>
         </Alert>
       )}
@@ -278,19 +278,19 @@ export function PlatformAppsAdminPanel() {
       <div className="grid gap-4 sm:grid-cols-3">
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription>Registered apps</CardDescription>
+            <CardDescription>নিবন্ধিত অ্যাপ</CardDescription>
             <CardTitle className="text-3xl">{apps.data?.length ?? "—"}</CardTitle>
           </CardHeader>
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription>Active apps</CardDescription>
+            <CardDescription>সক্রিয় অ্যাপ</CardDescription>
             <CardTitle className="text-3xl">{apps.isLoading ? "—" : activeCount}</CardTitle>
           </CardHeader>
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription>Your role</CardDescription>
+            <CardDescription>আপনার ভূমিকা</CardDescription>
             <CardTitle className="text-lg capitalize">
               {identity.role.replaceAll("_", " ")}
             </CardTitle>
@@ -300,9 +300,9 @@ export function PlatformAppsAdminPanel() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Connected Applications</CardTitle>
+          <CardTitle>যুক্ত অ্যাপসমূহ</CardTitle>
           <CardDescription>
-            Each app can use local ledger wallets or real-time automated seamless wallet webhooks.
+            প্রতিটি অ্যাপ নিজস্ব লোকাল ওয়ালেট অথবা রিয়েল-টাইম সিমলেস ওয়ালেট ব্যবহার করতে পারে।
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -314,12 +314,12 @@ export function PlatformAppsAdminPanel() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>App Name</TableHead>
-                  <TableHead>App Key / Package</TableHead>
-                  <TableHead>Wallet Mode</TableHead>
-                  <TableHead>Signing Secret</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Integration Tools</TableHead>
+                  <TableHead>অ্যাপের নাম</TableHead>
+                  <TableHead>অ্যাপ কী / প্যাকেজ</TableHead>
+                  <TableHead>ওয়ালেট মোড</TableHead>
+                  <TableHead>সাইনিং সিক্রেট</TableHead>
+                  <TableHead>অবস্থা</TableHead>
+                  <TableHead className="text-right">টুলস</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -349,17 +349,17 @@ export function PlatformAppsAdminPanel() {
                     <TableCell>
                       {app.wallet_mode === "seamless" ? (
                         <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 font-semibold">
-                          <Zap className="size-3 mr-1 text-emerald-600 inline" /> Seamless
+                          <Zap className="size-3 mr-1 text-emerald-600 inline" /> সিমলেস
                         </Badge>
                       ) : (
                         <Badge variant="secondary" className="font-semibold">
-                          Local Ledger
+                          লোকাল ওয়ালেট
                         </Badge>
                       )}
                     </TableCell>
                     <TableCell className="font-mono text-xs">
                       {app.signing_secret_preview}
-                      {app.has_rotated_signing_secret ? " · rotated" : ""}
+                      {app.has_rotated_signing_secret ? " · বদলানো হয়েছে" : ""}
                     </TableCell>
                     <TableCell>
                       <Badge variant={app.status === "active" ? "success" : "secondary"}>
@@ -371,11 +371,11 @@ export function PlatformAppsAdminPanel() {
                         <Button
                           size="sm"
                           variant="outline"
-                          title="View Integration Code & Snippets"
+                          title="ইন্টিগ্রেশন কোড দেখুন"
                           onClick={() => setGuideApp(app)}
                         >
                           <BookOpen className="size-3.5 mr-1" />
-                          Docs
+                          গাইড
                         </Button>
 
                         {app.wallet_mode === "seamless" && (
@@ -383,11 +383,11 @@ export function PlatformAppsAdminPanel() {
                             size="sm"
                             variant="outline"
                             className="border-amber-200 text-amber-800 hover:bg-amber-50"
-                            title="Run live HMAC diagnostic tests"
+                            title="লাইভ সংযোগ টেস্ট চালান"
                             onClick={() => setDiagnosticsApp(app)}
                           >
                             <Zap className="size-3.5 mr-1 text-amber-500" />
-                            Test
+                            টেস্ট
                           </Button>
                         )}
 
@@ -395,11 +395,11 @@ export function PlatformAppsAdminPanel() {
                           size="sm"
                           variant="outline"
                           className="border-indigo-200 text-indigo-700 hover:bg-indigo-50"
-                          title="Open a game as a specific user with a signed JWT token"
+                          title="নির্দিষ্ট ইউজার হিসেবে গেম খুলুন"
                           onClick={() => setLaunchApp(app)}
                         >
                           <Play className="size-3.5 mr-1 text-indigo-600" />
-                          Launch
+                          গেম খুলুন
                         </Button>
 
                         {canManage && (
@@ -429,14 +429,14 @@ export function PlatformAppsAdminPanel() {
           ) : (
             <div className="rounded-lg border border-dashed border-slate-300 p-10 text-center">
               <Smartphone className="mx-auto size-8 text-slate-400" />
-              <p className="mt-3 text-sm font-medium">No platform apps registered yet</p>
+              <p className="mt-3 text-sm font-medium">এখনো কোনো অ্যাপ যুক্ত হয়নি</p>
               <p className="mt-1 text-xs text-slate-500">
-                Register your first mobile or web host application to generate signing secrets.
+                প্রথম মোবাইল বা ওয়েব অ্যাপ যুক্ত করুন, তাহলে সাইনিং সিক্রেট তৈরি হবে।
               </p>
               {canManage && (
                 <Button className="mt-4 bg-indigo-600 hover:bg-indigo-700" onClick={openCreate}>
                   <Plus className="mr-1.5 size-4" />
-                  Add platform app
+                  নতুন অ্যাপ যোগ করুন
                 </Button>
               )}
             </div>
@@ -457,39 +457,39 @@ export function PlatformAppsAdminPanel() {
       >
         <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editing ? "Edit Platform App" : "Add Platform App"}</DialogTitle>
+            <DialogTitle>{editing ? "প্ল্যাটফর্ম অ্যাপ সম্পাদনা" : "নতুন প্ল্যাটফর্ম অ্যাপ"}</DialogTitle>
             <DialogDescription>
-              Configure mobile app credentials and wallet synchronization mode.
+              অ্যাপের পরিচয় তথ্য আর ওয়ালেট সিঙ্কের ধরন ঠিক করুন।
             </DialogDescription>
           </DialogHeader>
           <form className="space-y-4" onSubmit={submit}>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="app_name">App name</Label>
+                <Label htmlFor="app_name">অ্যাপের নাম</Label>
                 <Input
                   id="app_name"
                   value={form.app_name}
                   onChange={(event) => setForm({ ...form, app_name: event.target.value })}
-                  placeholder="e.g. Zimo Live"
+                  placeholder="যেমন: Zimo Live"
                   minLength={1}
                   maxLength={120}
                   required
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="app_key">App key (Slug)</Label>
+                <Label htmlFor="app_key">অ্যাপ কী (slug)</Label>
                 <Input
                   id="app_key"
                   value={form.app_key}
                   onChange={(event) => setForm({ ...form, app_key: event.target.value })}
-                  placeholder="e.g. zimo-live"
+                  placeholder="যেমন: zimo-live"
                   maxLength={64}
                 />
               </div>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="package_name">Package name (Android Identifier)</Label>
+              <Label htmlFor="package_name">প্যাকেজ নাম (Android)</Label>
               <Input
                 id="package_name"
                 value={form.package_name}
@@ -502,13 +502,13 @@ export function PlatformAppsAdminPanel() {
               />
               {editing && (
                 <p className="text-xs text-slate-500">
-                  Package name cannot be changed after creation.
+                  তৈরির পর প্যাকেজ নাম বদলানো যায় না।
                 </p>
               )}
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="sha_key">SHA-256 Fingerprint</Label>
+              <Label htmlFor="sha_key">SHA-256 ফিঙ্গারপ্রিন্ট</Label>
               <Input
                 id="sha_key"
                 value={form.sha_key}
@@ -522,7 +522,7 @@ export function PlatformAppsAdminPanel() {
 
             <div className="rounded-lg border border-slate-200 p-4 space-y-4 bg-slate-50">
               <div className="space-y-2">
-                <Label className="font-bold text-slate-800">Wallet Mode</Label>
+                <Label className="font-bold text-slate-800">ওয়ালেট মোড</Label>
                 <Select
                   value={form.wallet_mode}
                   onValueChange={(val: "local" | "seamless") =>
@@ -533,19 +533,19 @@ export function PlatformAppsAdminPanel() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="local">Local Ledger (Platform Wallet)</SelectItem>
-                    <SelectItem value="seamless">Automated Seamless Wallet (Real-Time Webhook)</SelectItem>
+                    <SelectItem value="local">লোকাল ওয়ালেট (প্ল্যাটফর্মে কয়েন থাকবে)</SelectItem>
+                    <SelectItem value="seamless">সিমলেস ওয়ালেট (হোস্ট অ্যাপে কয়েন থাকবে)</SelectItem>
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-slate-500">
-                  Seamless mode checks balance and debits/credits bets directly on your host server in real-time.
+                  সিমলেস মোডে প্রতিটি বেটে সরাসরি হোস্ট সার্ভার থেকে কয়েন কাটা ও যোগ হয়।
                 </p>
               </div>
 
               {form.wallet_mode === "seamless" && (
                 <>
                   <div className="space-y-2">
-                    <Label htmlFor="wallet_base_url">Host Wallet Webhook Base URL</Label>
+                    <Label htmlFor="wallet_base_url">হোস্ট ওয়ালেটের বেস URL</Label>
                     <Input
                       id="wallet_base_url"
                       value={form.wallet_base_url}
@@ -555,27 +555,27 @@ export function PlatformAppsAdminPanel() {
                       required={form.wallet_mode === "seamless"}
                     />
                     <p className="text-xs text-slate-500">
-                      Must implement <code>/internal/wallet/debit</code>, <code>/credit</code>, and <code>/balance</code>.
+                      যে API লাগবে: <code>/internal/wallet/debit</code>, <code>/credit</code>, and <code>/balance</code>.
                     </p>
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="player_token_secret">Player Token Secret (HS256)</Label>
+                    <Label htmlFor="player_token_secret">প্লেয়ার টোকেন সিক্রেট (HS256)</Label>
                     <Input
                       id="player_token_secret"
                       value={form.player_token_secret}
                       onChange={(e) => setForm({ ...form, player_token_secret: e.target.value })}
-                      placeholder="Secret key for signing 15-minute player JWTs"
+                      placeholder="প্লেয়ার টোকেন সাইন করার গোপন কী"
                       className="bg-white"
                       minLength={8}
                     />
                     <p className="text-xs text-slate-500">
-                      If left blank, signing secret will be used as default.
+                      খালি রাখলে সাইনিং সিক্রেটই ব্যবহার হবে।
                     </p>
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="allowed_origins">Allowed Iframe Origins (CORS & CSP)</Label>
+                    <Label htmlFor="allowed_origins">অনুমোদিত iframe ডোমেইন</Label>
                     <Input
                       id="allowed_origins"
                       value={form.allowed_origins}
@@ -589,7 +589,7 @@ export function PlatformAppsAdminPanel() {
             </div>
 
             <div className="space-y-2">
-              <Label>Status</Label>
+              <Label>অবস্থা</Label>
               <Select
                 value={form.status}
                 onValueChange={(value: "active" | "disabled") =>
@@ -600,19 +600,19 @@ export function PlatformAppsAdminPanel() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="active">Active</SelectItem>
-                  <SelectItem value="disabled">Disabled</SelectItem>
+                  <SelectItem value="active">সক্রিয়</SelectItem>
+                  <SelectItem value="disabled">নিষ্ক্রিয়</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
-                Cancel
+                বাতিল
               </Button>
               <Button type="submit" disabled={!canManage || save.isPending} className="bg-indigo-600 hover:bg-indigo-700">
                 {save.isPending ? <Loader2 className="animate-spin" /> : null}
-                {editing ? "Save changes" : "Create app"}
+                {editing ? "পরিবর্তন সেভ করুন" : "অ্যাপ তৈরি করুন"}
               </Button>
             </DialogFooter>
           </form>
@@ -623,15 +623,15 @@ export function PlatformAppsAdminPanel() {
       <Dialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete platform app</DialogTitle>
+            <DialogTitle>অ্যাপ মুছে ফেলুন</DialogTitle>
             <DialogDescription>
-              Remove <strong>{deleteTarget?.app_name}</strong> ({deleteTarget?.package_name})?
+              মুছুন <strong>{deleteTarget?.app_name}</strong> ({deleteTarget?.package_name})?
               Mobile clients using this registration will no longer be trusted.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleteTarget(null)}>
-              Cancel
+              বাতিল
             </Button>
             <Button
               variant="destructive"
@@ -649,10 +649,10 @@ export function PlatformAppsAdminPanel() {
       <Dialog open={Boolean(revealedSecret)} onOpenChange={(open) => !open && setRevealedSecret(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Save the signing secret</DialogTitle>
+            <DialogTitle>সাইনিং সিক্রেট সংরক্ষণ করুন</DialogTitle>
             <DialogDescription>
-              Copy this secret into your app backend environment now. It will not be shown again
-              for <strong>{revealedSecret?.app_name}</strong>.
+              এখনই এই সিক্রেটটি <strong>{revealedSecret?.app_name}</strong>-এর ব্যাকএন্ডে সংরক্ষণ করুন।
+              এটি আর দেখানো হবে না।
             </DialogDescription>
           </DialogHeader>
           <div className="rounded-lg bg-slate-950 p-4 font-mono text-xs break-all text-emerald-300">
@@ -663,11 +663,11 @@ export function PlatformAppsAdminPanel() {
               onClick={async () => {
                 if (revealedSecret?.signing_secret) {
                   await navigator.clipboard.writeText(revealedSecret.signing_secret);
-                  toast.success("Signing secret copied");
+                  toast.success("সাইনিং সিক্রেট কপি হয়েছে");
                 }
               }}
             >
-              Copy secret
+              সিক্রেট কপি করুন
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -678,17 +678,16 @@ export function PlatformAppsAdminPanel() {
         <DialogContent>
           <form onSubmit={submitLaunch}>
             <DialogHeader>
-              <DialogTitle>Launch game as a user</DialogTitle>
+              <DialogTitle>ইউজার হিসেবে গেম খুলুন</DialogTitle>
               <DialogDescription>
-                Opens the game with a signed player token for <strong>{launchApp?.app_name}</strong>,
-                exactly like the host app does. Use the user&apos;s ID from the host app (e.g.{" "}
-                <code>3</code>). In seamless mode the game shows that user&apos;s real balance and
-                bets move real coins.
+                <strong>{launchApp?.app_name}</strong>-এর মতো করেই সাইন করা টোকেন দিয়ে গেম খোলে।
+                হোস্ট অ্যাপের ইউজার আইডি দিন (যেমন <code>3</code>)। সিমলেস মোডে এটি ইউজারের আসল
+                ব্যালান্স দেখাবে এবং বেট করলে আসল কয়েন কাটা হবে — সাবধানে ব্যবহার করুন।
               </DialogDescription>
             </DialogHeader>
             <div className="mt-4 grid gap-4">
               <div className="grid gap-2">
-                <Label htmlFor="launch-user-id">Host app user ID</Label>
+                <Label htmlFor="launch-user-id">হোস্ট অ্যাপের ইউজার আইডি</Label>
                 <Input
                   id="launch-user-id"
                   required
@@ -702,11 +701,11 @@ export function PlatformAppsAdminPanel() {
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="launch-username">Display name (optional)</Label>
+                <Label htmlFor="launch-username">নাম (ঐচ্ছিক)</Label>
                 <Input
                   id="launch-username"
                   maxLength={64}
-                  placeholder="Test Player"
+                  placeholder="টেস্ট প্লেয়ার"
                   value={launchForm.username}
                   onChange={(event) =>
                     setLaunchForm((current) => ({ ...current, username: event.target.value }))
@@ -714,7 +713,7 @@ export function PlatformAppsAdminPanel() {
                 />
               </div>
               <div className="grid gap-2">
-                <Label>Game</Label>
+                <Label>গেম</Label>
                 <Select
                   value={launchForm.game}
                   onValueChange={(game) => setLaunchForm((current) => ({ ...current, game }))}
@@ -726,14 +725,14 @@ export function PlatformAppsAdminPanel() {
                     <SelectItem value="monk-wheel">Monk Wheel</SelectItem>
                     <SelectItem value="greedy">Greedy</SelectItem>
                     <SelectItem value="lucky-77">Lucky 77</SelectItem>
-                    <SelectItem value="teen-patti">Teen Patti</SelectItem>
+                    <SelectItem value="teen-patti">তিন পাত্তি</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             </div>
             <DialogFooter className="mt-6">
               <Button type="button" variant="outline" onClick={() => setLaunchApp(null)}>
-                Cancel
+                বাতিল
               </Button>
               <Button type="submit" disabled={launchTestGame.isPending || !launchForm.userId.trim()}>
                 {launchTestGame.isPending ? <Loader2 className="animate-spin" /> : <Play />}

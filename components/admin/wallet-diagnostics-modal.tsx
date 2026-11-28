@@ -56,9 +56,9 @@ export function WalletDiagnosticsModal({
       const data = await adminClient.testPlatformAppWallet(app.id, targetUserId);
       setReport(data);
       if (data.overall_status === "SUCCESS") {
-        toast.success("All integration tests passed successfully!");
+        toast.success("সব ইন্টিগ্রেশন টেস্ট সফল হয়েছে!");
       } else {
-        toast.error("One or more integration checks failed");
+        toast.error("এক বা একাধিক টেস্ট ব্যর্থ হয়েছে — নিচের বিস্তারিত দেখুন");
       }
     } catch (err: any) {
       notifyAdminError(err);
@@ -73,29 +73,29 @@ export function WalletDiagnosticsModal({
         <DialogHeader>
           <div className="flex items-center gap-2">
             <Zap className="size-5 text-amber-500" />
-            <DialogTitle>Seamless Wallet Diagnostic Suite</DialogTitle>
+            <DialogTitle>হোস্ট ওয়ালেট সংযোগ টেস্ট</DialogTitle>
           </div>
           <DialogDescription>
-            Validating live HMAC-SHA256 connectivity and webhook responses for <strong>{app.app_name}</strong>.
+            <strong>{app.app_name}</strong>-এর হোস্ট ওয়ালেটের সাথে লাইভ সংযোগ আর সিগনেচার পরীক্ষা করা হচ্ছে।
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
           <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs space-y-2">
             <div className="font-mono space-y-1">
-              <div><span className="text-slate-400">Target URL:</span> {app.wallet_base_url || "Not configured"}</div>
-              <div><span className="text-slate-400">Wallet Mode:</span> {app.wallet_mode || "local"}</div>
+              <div><span className="text-slate-400">টার্গেট URL:</span> {app.wallet_base_url || "সেট করা হয়নি"}</div>
+              <div><span className="text-slate-400">ওয়ালেট মোড:</span> {app.wallet_mode || "local"}</div>
             </div>
             <div className="pt-2 border-t border-slate-200/80 space-y-1.5">
               <Label htmlFor="diag_user_id" className="text-xs font-semibold text-slate-700">
-                Test Player User ID
+                টেস্ট প্লেয়ারের আইডি
               </Label>
               <div className="flex gap-2">
                 <Input
                   id="diag_user_id"
                   value={testUserId}
                   onChange={(e) => setTestUserId(e.target.value)}
-                  placeholder="e.g. 1 or diag_user_001"
+                  placeholder="যেমন: 1 বা diag_user_001"
                   className="h-8 text-xs font-mono bg-white"
                   disabled={running}
                 />
@@ -106,11 +106,11 @@ export function WalletDiagnosticsModal({
                   className="bg-indigo-600 hover:bg-indigo-700 text-xs shrink-0"
                 >
                   {running ? <Loader2 className="size-3.5 mr-1.5 animate-spin" /> : <Play className="size-3.5 mr-1.5" />}
-                  {report ? "Re-run Test" : "Start Diagnostics"}
+                  {report ? "আবার টেস্ট করুন" : "টেস্ট শুরু করুন"}
                 </Button>
               </div>
               <p className="text-[11px] text-slate-500">
-                Provide a real user ID from your backend (e.g. <code className="text-indigo-600 font-semibold">1</code>). If the user does not exist, a 404 USER_NOT_FOUND with valid signature will also be accepted as a pass.
+                হোস্ট অ্যাপের একটি আসল ইউজার আইডি দিন (যেমন <code className="text-indigo-600 font-semibold">1</code>)। ইউজার না থাকলেও সঠিক সিগনেচারসহ 404 USER_NOT_FOUND এলে টেস্ট পাস ধরা হবে।
               </p>
             </div>
           </div>
@@ -118,9 +118,9 @@ export function WalletDiagnosticsModal({
           {!report && !running && (
             <div className="text-center py-6 space-y-2">
               <Zap className="mx-auto size-8 text-slate-300" />
-              <p className="text-sm font-medium text-slate-700">Ready to run verification check</p>
+              <p className="text-sm font-medium text-slate-700">টেস্ট চালানোর জন্য প্রস্তুত</p>
               <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                Tests balance reading, HMAC canonical headers, replay window freshness, and transaction lookup recovery.
+                ব্যালান্স পড়া, সিগনেচার, সময়ের যাচাই আর লেনদেন খোঁজা — সব পরীক্ষা করা হবে।
               </p>
             </div>
           )}
@@ -128,7 +128,7 @@ export function WalletDiagnosticsModal({
           {running && (
             <div className="text-center py-10 space-y-3">
               <Loader2 className="mx-auto size-8 animate-spin text-indigo-600" />
-              <p className="text-sm font-medium text-slate-700">Testing host wallet endpoints with HMAC signing...</p>
+              <p className="text-sm font-medium text-slate-700">হোস্ট ওয়ালেট পরীক্ষা হচ্ছে…</p>
             </div>
           )}
 
@@ -183,11 +183,11 @@ export function WalletDiagnosticsModal({
 
         <DialogFooter className="flex items-center justify-between sm:justify-between">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Close
+            বন্ধ করুন
           </Button>
           {report && (
             <Button variant="outline" size="sm" onClick={runTest} disabled={running}>
-              <RefreshCw className="size-3.5 mr-1.5" /> Re-test
+              <RefreshCw className="size-3.5 mr-1.5" /> আবার টেস্ট
             </Button>
           )}
         </DialogFooter>
