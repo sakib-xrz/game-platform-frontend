@@ -321,6 +321,13 @@ export const adminClient = {
       adminFetch<{ status?: string; approval_id?: string; round_id?: string; exposure?: string; expires_at?: string }>(`/${slug}/cancel-current-round`, { method: "POST", body: JSON.stringify({ reason, ...(approvalId ? { approval_id: approvalId } : {}) }) }),
     player: (userId: string) => adminFetch<import("@/types/admin").AdminPlayerSummary>(`/${slug}/users/${encodeURIComponent(userId)}`),
   }),
+  winTargets: {
+    list: (status: "active" | "all" = "active") => adminFetch<import("@/types/admin").PlayerWinTarget[]>(`/win-targets/list?status=${status}`),
+    forUser: (userId: string) => adminFetch<import("@/types/admin").PlayerWinTarget[]>(`/win-targets/user/${encodeURIComponent(userId)}`),
+    create: (payload: { user_id: string; target_coins: string; game_code: import("@/types/admin").WinTargetGame; win_chance_pct: number; reason: string }) =>
+      adminFetch<{ id: string }>("/win-targets/create", { method: "POST", body: JSON.stringify(payload) }),
+    cancel: (id: string) => adminFetch<{ id: string }>(`/win-targets/${encodeURIComponent(id)}/cancel`, { method: "POST", body: "{}" }),
+  },
   dataPurge: {
     preview: (kind: import("@/types/admin").DataPurgeKind, id: string) =>
       adminFetch<import("@/types/admin").DataPurgePreview>("/data-purge/preview", { method: "POST", body: JSON.stringify({ kind, id }) }),

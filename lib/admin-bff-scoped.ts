@@ -61,6 +61,14 @@ export const PLAYER_RISK_ROUTES: Route[] = [
   { method: "POST", pattern: /^[^/]{1,200}\/reset$/ },
 ];
 
+/** "Let this player win back N coins" targets. */
+export const WIN_TARGET_ROUTES: Route[] = [
+  { method: "GET", pattern: /^list$/ },
+  { method: "GET", pattern: /^user\/[^/]{1,200}$/ },
+  { method: "POST", pattern: /^create$/ },
+  { method: "POST", pattern: /^[A-Za-z0-9_-]{1,64}\/cancel$/ },
+];
+
 /** Super-admin data purge: preview first, then execute. */
 export const DATA_PURGE_ROUTES: Route[] = [{ method: "POST", pattern: /^(preview|execute)$/ }];
 

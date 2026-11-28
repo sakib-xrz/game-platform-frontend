@@ -10,6 +10,7 @@ import { Trash2 } from "lucide-react";
 import { useAdminIdentity } from "@/components/admin/admin-gate";
 import { Coins, CopyId, EmptyState, LedgerEquation, ProfitLoss, ResponsiveTable, SkeletonBlock } from "@/components/admin/ui";
 import { hasAdminPermission } from "@/lib/admin-permissions";
+import { PlayerWinTargetCard } from "@/components/admin/win-target";
 import { adminClient } from "@/lib/admin-client";
 import { formatCount, formatDateTime } from "@/lib/admin-format";
 import type { AnalyticsUserRow } from "@/types/admin";
@@ -54,6 +55,14 @@ export function PlayerDetailSheet({ player, period, onClose }: { player: Analyti
                 result={data.summary.company_profit}
                 caption={`বর্তমান ব্যালান্স ${formatCount(data.summary.balance)} কয়েন · এই সময়ে এনেছে ${formatCount(data.summary.coins_added)} কয়েন`}
               />
+
+              {player && (
+                <PlayerWinTargetCard
+                  userId={player.platform_user_id}
+                  playerName={player.display_name || player.external_user_id}
+                  lost={data.summary.company_profit}
+                />
+              )}
 
               {data.by_game.length > 0 && (
                 <div>

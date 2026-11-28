@@ -830,3 +830,27 @@ export type DataPurgeResult = {
   reversed_players: number;
   host_pending: number;
 };
+
+export type WinTargetGame = "all" | "greedy" | "greedy-classic" | "lucky-77" | "teen-patti";
+
+/** Admin target: let one player win back this many coins (net) in coming rounds. */
+export type PlayerWinTarget = {
+  id: string;
+  user_id: string;
+  game_code: WinTargetGame;
+  target_coins: string;
+  /** Net coins won since the target started (payout − stake); can be negative. */
+  won_coins: string;
+  remaining: string;
+  win_chance_pct: number;
+  status: "active" | "completed" | "cancelled";
+  reason: string;
+  rounds_played: number;
+  rounds_won: number;
+  created_at: string;
+  ended_at: string | null;
+  display_name: string | null;
+  external_user_id: string | null;
+  app_name: string | null;
+  created_by: string | null;
+};

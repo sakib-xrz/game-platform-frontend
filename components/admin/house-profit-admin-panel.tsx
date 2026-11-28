@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AdminSelect } from "@/components/admin/admin-ui";
 import { BotPolicyCard, PlayerRiskCard } from "@/components/admin/bot-policy-and-risk";
+import { WinTargetList } from "@/components/admin/win-target";
 import { ApprovalsAndHistory } from "@/components/admin/house-profit/approvals-history";
 import { SettingsForm } from "@/components/admin/house-profit/settings-form";
 import { HouseProfitSummary } from "@/components/admin/house-profit/summary";
@@ -45,6 +46,7 @@ export function HouseProfitAdminPanel() {
             label: "বট ও প্লেয়ার",
             content: (
               <div className="space-y-6">
+                <WinTargetList />
                 <BotPolicyCard />
                 <PlayerRiskCard />
               </div>
