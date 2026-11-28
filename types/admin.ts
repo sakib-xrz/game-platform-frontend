@@ -602,8 +602,14 @@ export type AnalyticsUserDetail = {
   };
 };
 
+export type HouseProfitGameCode = "default" | "greedy" | "greedy-classic" | "lucky-77" | "teen-patti";
+export type HouseProfitPeriod = "daily" | "weekly" | "monthly";
+export type HouseProfitGameStatus = "meeting_target" | "below_target" | "losing" | "no_bets";
+export type ConfigSource = "game" | "default" | "built_in";
+
 export type HouseProfitOverview = {
-  period: "daily" | "weekly" | "monthly";
+  period: HouseProfitPeriod;
+  business_date: string;
   summary: {
     house_profit: string;
     house_kept_pct: number;
@@ -612,15 +618,10 @@ export type HouseProfitOverview = {
     paid_back_pct: number;
     total_players: number;
     total_bets: number;
-    target_status: {
-      meeting_target: number;
-      losing: number;
-      no_bets: number;
-    };
+    target_status: Record<HouseProfitGameStatus, number>;
   };
   games: Array<{
-    game_code: string;
-    game_name: string;
+    game_code: Exclude<HouseProfitGameCode, "default">;
     players: number;
     bets: number;
     wagered: string;
@@ -629,7 +630,8 @@ export type HouseProfitOverview = {
     house_kept_pct: number;
     house_profit: string;
     target_pct: number;
-    status: "meeting_target" | "losing" | "no_bets";
+    config_source: ConfigSource;
+    status: HouseProfitGameStatus;
   }>;
   daily_chart: Array<{
     date: string;
@@ -643,9 +645,8 @@ export type HouseProfitOverview = {
   }>;
 };
 
-export type HouseProfitConfig = {
-  id: string;
-  game_code: string;
+/** Every editable house-profit setting (coins are strings). */
+export type HouseProfitSettings = {
   target_house_profit_pct: number;
   target_player_rtp_pct: number;
   max_daily_loss_coins: string;
@@ -654,5 +655,104 @@ export type HouseProfitConfig = {
   big_wins_mode: "careful" | "balanced" | "open";
   weekly_guarantee_enabled: boolean;
   min_weekly_profit_pct: number;
+  anti_profit_exit_enabled: boolean;
+  round_payout_cap_pct_of_daily_loss: number;
+  weekly_recovery_payout_cap_pct: number;
+  weekly_min_wagered_coins: string;
+  rtp_floor_pct: number;
+  rtp_ceiling_pct: number;
+  give_back_rtp_ceiling_pct: number;
 };
+
+export type HouseProfitConfig = {
+  game_code: HouseProfitGameCode;
+  source: ConfigSource;
+  inherited: boolean;
+  updated_at: string | null;
+  config: HouseProfitSettings;
+};
+
+export type PendingApprovalResult = {
+  status: "pending_approval";
+  approval_id: string;
+  game_code: HouseProfitGameCode;
+  expires_at: string;
+};
+
+export type HouseProfitHistoryEntry = {
+  id: string;
+  action: string;
+  actor_role: AdminRole | null;
+  approval_request_id: string | null;
+  old_values: Record<string, unknown> | null;
+  new_values: Record<string, unknown> | null;
+  created_at: string;
+  admin_user: { id: string; email: string; display_name: string | null } | null;
+};
+
+export type SteeringMode =
+  | "CIRCUIT_BREAKER_EMERGENCY"
+  | "WEEKLY_GUARANTEE_RECOVERY"
+  | "ANTI_PROFIT_EXIT_BLOCKED"
+  | "GIVE_BACK_BOOST"
+  | "TARGET_60_40_ENFORCED"
+  | "NATURAL_BALANCED";
+
+export type HouseProfitLive = {
+  business_date: string;
+  live_available: boolean;
+  games: Array<{
+    game_code: Exclude<HouseProfitGameCode, "default">;
+    last: {
+      mode: SteeringMode | null;
+      reason: string | null;
+      target_human_win_rate: number | null;
+      max_allowed_human_payout: string | null;
+      decided_at: string | null;
+    } | null;
+    modes_today: Partial<Record<SteeringMode, number>>;
+  }>;
+};
+
+export type BotPolicySettings = {
+  enabled: boolean;
+  target_human_win_rate: number;
+  min_bots_per_round: number;
+  max_bots_per_round: number;
+  min_human_bets_before_bias: number;
+  max_human_payout_per_round: string;
+  win_streak_trigger: number;
+  cooling_rounds_after_streak: number;
+  cooling_rounds_after_big_win: number;
+  cooling_rounds_after_jackpot: number;
+  jackpot_cooldown_rounds: number;
+  jackpot_multiplier_threshold: number;
+  high_jackpot_allow_rate: number;
+  mid_jackpot_allow_rate: number;
+};
+
+export type BotPolicyConfig = {
+  game_code: HouseProfitGameCode;
+  source: ConfigSource;
+  inherited: boolean;
+  updated_at: string | null;
+  policy: BotPolicySettings;
+};
+
+export type PlayerRiskState = {
+  user_id: string;
+  has_history: boolean;
+  cooling_remaining: number;
+  win_streak: number;
+  jackpot_cooldown_remaining: number;
+  lifetime_wagered: string;
+  lifetime_payout: string;
+  lifetime_net_profit: string;
+  window_days: number;
+  window_net_profit: string;
+  is_lifetime_profitable: boolean;
+  is_net_loser: boolean;
+  updated_at: string | null;
+};
+
 

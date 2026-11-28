@@ -1,0 +1,62 @@
+import "server-only";
+
+import { NextResponse } from "next/server";
+import { forwardMutationHeaders, proxyAdminRequest, readJson } from "@/lib/admin-bff";
+import { requireAdminMutation, requireAdminSession } from "@/lib/admin-session";
+
+type Route = { method: "GET" | "PUT" | "POST"; pattern: RegExp };
+type Context = { params: Promise<{ path?: string[] }> };
+
+/**
+ * Proxy a fixed allowlist of sub-paths under one backend prefix.
+ * Anything not listed is refused before it reaches the backend.
+ */
+export const scopedAdminProxy = (backendPrefix: string, routes: Route[]) => {
+  const handle = async (request: Request, context: Context, method: Route["method"]) => {
+    const { path = [] } = await context.params;
+    const subPath = path.map((part) => encodeURIComponent(part)).join("/");
+    if (!routes.some((route) => route.method === method && route.pattern.test(subPath))) {
+      return NextResponse.json({ code: "ENDPOINT_NOT_FOUND", message: "Unknown admin endpoint" }, { status: 404 });
+    }
+    const query = new URL(request.url).search;
+    const target = `${backendPrefix}/${subPath}${query}`;
+    if (method === "GET") {
+      const session = await requireAdminSession();
+      if (session instanceof Response) return session;
+      return proxyAdminRequest(target, session);
+    }
+    const session = await requireAdminMutation(request);
+    if (session instanceof Response) return session;
+    const body = await readJson(request);
+    return proxyAdminRequest(target, session, {
+      method,
+      headers: forwardMutationHeaders(request),
+      body: JSON.stringify(body ?? {}),
+    });
+  };
+  return {
+    GET: (request: Request, context: Context) => handle(request, context, "GET"),
+    PUT: (request: Request, context: Context) => handle(request, context, "PUT"),
+    POST: (request: Request, context: Context) => handle(request, context, "POST"),
+  };
+};
+
+const GAME = "(default|greedy|greedy-classic|lucky-77|teen-patti)";
+export const HOUSE_PROFIT_ROUTES: Route[] = [
+  { method: "GET", pattern: /^overview$/ },
+  { method: "GET", pattern: /^live$/ },
+  { method: "POST", pattern: /^config\/apply-approved$/ },
+  { method: "GET", pattern: new RegExp(`^config/${GAME}$`) },
+  { method: "GET", pattern: new RegExp(`^config/${GAME}/history$`) },
+  { method: "PUT", pattern: new RegExp(`^config/${GAME}$`) },
+  { method: "POST", pattern: new RegExp(`^config/${GAME}/restore$`) },
+];
+export const BOT_POLICY_ROUTES: Route[] = [
+  { method: "GET", pattern: new RegExp(`^${GAME}$`) },
+  { method: "GET", pattern: new RegExp(`^${GAME}/history$`) },
+  { method: "PUT", pattern: new RegExp(`^${GAME}$`) },
+];
+export const PLAYER_RISK_ROUTES: Route[] = [
+  { method: "GET", pattern: /^[^/]{1,200}$/ },
+  { method: "POST", pattern: /^[^/]{1,200}\/reset$/ },
+];

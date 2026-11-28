@@ -309,21 +309,30 @@ export const adminClient = {
       `/analytics/users/${encodeURIComponent(userId)}${query}`,
     ),
   houseProfit: {
-    overview: (period = "daily") =>
-      adminFetch<import("@/types/admin").HouseProfitOverview>(
-        `/house-profit/overview?period=${encodeURIComponent(period)}`,
-      ),
+    overview: (period: import("@/types/admin").HouseProfitPeriod = "daily") =>
+      adminFetch<import("@/types/admin").HouseProfitOverview>(`/house-profit/overview?period=${encodeURIComponent(period)}`),
+    live: () => adminFetch<import("@/types/admin").HouseProfitLive>("/house-profit/live"),
     config: (gameCode: string) =>
-      adminFetch<import("@/types/admin").HouseProfitConfig>(
-        `/house-profit/config/${encodeURIComponent(gameCode)}`,
-      ),
-    updateConfig: (
-      gameCode: string,
-      payload: Partial<import("@/types/admin").HouseProfitConfig>,
-    ) =>
-      adminFetch<import("@/types/admin").HouseProfitConfig>(
-        `/house-profit/config/${encodeURIComponent(gameCode)}`,
-        { method: "PUT", body: JSON.stringify(payload) },
-      ),
+      adminFetch<import("@/types/admin").HouseProfitConfig>(`/house-profit/config/${encodeURIComponent(gameCode)}`),
+    history: (gameCode: string) =>
+      adminFetch<import("@/types/admin").HouseProfitHistoryEntry[]>(`/house-profit/config/${encodeURIComponent(gameCode)}/history`),
+    /** Submits a change for a second admin's approval. */
+    requestUpdate: (gameCode: string, payload: { config?: Partial<import("@/types/admin").HouseProfitSettings>; reset_to_default?: boolean; reason: string }) =>
+      adminFetch<import("@/types/admin").PendingApprovalResult>(`/house-profit/config/${encodeURIComponent(gameCode)}`, { method: "PUT", body: JSON.stringify(payload) }),
+    applyApproved: (approvalId: string) =>
+      adminFetch<import("@/types/admin").HouseProfitConfig>("/house-profit/config/apply-approved", { method: "POST", body: JSON.stringify({ approval_id: approvalId }) }),
+    requestRestore: (gameCode: string, auditLogId: string, reason: string) =>
+      adminFetch<import("@/types/admin").PendingApprovalResult>(`/house-profit/config/${encodeURIComponent(gameCode)}/restore`, { method: "POST", body: JSON.stringify({ audit_log_id: auditLogId, reason }) }),
+  },
+  botPolicy: {
+    get: (gameCode: string) => adminFetch<import("@/types/admin").BotPolicyConfig>(`/bot-policy/${encodeURIComponent(gameCode)}`),
+    history: (gameCode: string) => adminFetch<import("@/types/admin").HouseProfitHistoryEntry[]>(`/bot-policy/${encodeURIComponent(gameCode)}/history`),
+    update: (gameCode: string, payload: { policy?: Partial<import("@/types/admin").BotPolicySettings>; reset_to_default?: boolean; reason: string }) =>
+      adminFetch<import("@/types/admin").BotPolicyConfig>(`/bot-policy/${encodeURIComponent(gameCode)}`, { method: "PUT", body: JSON.stringify(payload) }),
+  },
+  playerRisk: {
+    get: (userId: string) => adminFetch<import("@/types/admin").PlayerRiskState>(`/player-risk/${encodeURIComponent(userId)}`),
+    reset: (userId: string, payload: { reset_cooling?: boolean; reset_win_streak?: boolean; reset_jackpot_lock?: boolean; reset_lifetime_net?: boolean; reason: string }) =>
+      adminFetch<import("@/types/admin").PlayerRiskState>(`/player-risk/${encodeURIComponent(userId)}/reset`, { method: "POST", body: JSON.stringify(payload) }),
   },
 };
