@@ -111,3 +111,8 @@ export function roleLabel(role: AdminRole): string {
 export function isApprovalExempt(role?: AdminRole | null): boolean {
   return role === "dev_super_admin" || role === "super_admin";
 }
+
+/** Every permission the role holds, as a quick lookup for hiding UI the admin cannot use. */
+export function permissionsFor(role: AdminRole): Record<AdminPermission, boolean> {
+  return Object.fromEntries(ADMIN_PERMISSIONS.map((permission) => [permission, hasAdminPermission(role, permission)])) as Record<AdminPermission, boolean>;
+}

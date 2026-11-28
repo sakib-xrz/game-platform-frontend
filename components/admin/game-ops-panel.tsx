@@ -12,6 +12,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { AdminErrorAlert, AdminSelect, ConfirmDialog } from "@/components/admin/admin-ui";
 import { adminClient } from "@/lib/admin-client";
 import { notifyAdminError } from "@/lib/admin-error-notify";
+import { permissionsFor } from "@/lib/admin-permissions";
+import { useAdminIdentity } from "@/components/admin/admin-gate";
 import { formatCoinsBn, formatDateTimeBn } from "@/lib/house-profit-labels";
 import type { AdminApproval, AdminRoundSummary, GameSlug } from "@/types/admin";
 
@@ -54,14 +56,17 @@ export function GameOpsPanel({ slug, gameName }: { slug: GameSlug; gameName: str
   const [playerInput, setPlayerInput] = useState("");
   const [playerId, setPlayerId] = useState("");
 
-  const rounds = useQuery({ queryKey: ["game-ops", slug, "rounds"], queryFn: () => ops.rounds("?page=1&limit=15"), refetchInterval: 10_000 });
-  const alerts = useQuery({ queryKey: ["game-ops", slug, "alerts"], queryFn: () => ops.alerts("?page=1&limit=20&status=open"), refetchInterval: 30_000 });
-  const audit = useQuery({ queryKey: ["game-ops", slug, "audit"], queryFn: () => ops.auditLogs("?page=1&limit=15") });
-  const player = useQuery({ queryKey: ["game-ops", slug, "player", playerId], queryFn: () => ops.player(playerId), enabled: Boolean(playerId) });
+  // Sections the admin has no permission for are hidden, and their data is never requested.
+  const can = permissionsFor(useAdminIdentity().role);
+  const rounds = useQuery({ queryKey: ["game-ops", slug, "rounds"], queryFn: () => ops.rounds("?page=1&limit=15"), refetchInterval: 10_000, enabled: can["round.read"] });
+  const alerts = useQuery({ queryKey: ["game-ops", slug, "alerts"], queryFn: () => ops.alerts("?page=1&limit=20&status=open"), refetchInterval: 30_000, enabled: can["ops.read"] });
+  const audit = useQuery({ queryKey: ["game-ops", slug, "audit"], queryFn: () => ops.auditLogs("?page=1&limit=15"), enabled: can["audit.read"] });
+  const player = useQuery({ queryKey: ["game-ops", slug, "player", playerId], queryFn: () => ops.player(playerId), enabled: Boolean(playerId) && can["wallet.read"] });
   const cancelApprovals = useQuery({
     queryKey: ["game-ops", slug, "cancel-approvals"],
     queryFn: () => adminClient.approvalsPaged("?page=1&limit=100"),
     refetchInterval: 15_000,
+    enabled: can["approval.read"] && can["round.cancel"],
     select: (result) => result.data.filter((item: AdminApproval) => item.action_type === `${APPROVAL_PREFIX[slug]}.round.cancel` && ["pending", "approved"].includes(item.status)),
   });
 
@@ -106,7 +111,7 @@ export function GameOpsPanel({ slug, gameName }: { slug: GameSlug; gameName: str
       <h2 className="pt-4 text-xl font-bold tracking-tight">{gameName} — গেম পরিচালনা</h2>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="border-slate-200 shadow-sm">
+        {can["game.runtime.control"] && (<Card className="border-slate-200 shadow-sm">
           <CardHeader><CardTitle className="flex items-center gap-2 text-lg"><Power className="size-5" /> গেমের অবস্থা</CardTitle><CardDescription>প্লেয়ারদের জন্য গেম চালু, বিরতি, মেইনটেন্যান্স বা বন্ধ করুন।</CardDescription></CardHeader>
           <CardContent className="space-y-3">
             <AdminSelect label="গেমের অবস্থা" value={availability} onValueChange={(value) => setAvailability(value as typeof availability)} options={AVAILABILITY_BN.map((item) => ({ value: item.value, label: item.label }))} />
@@ -118,9 +123,9 @@ export function GameOpsPanel({ slug, gameName }: { slug: GameSlug; gameName: str
               onConfirm={() => setAvail.mutateAsync().then(() => undefined).catch(() => undefined)}
             />
           </CardContent>
-        </Card>
+        </Card>)}
 
-        <Card className="border-slate-200 shadow-sm">
+        {can["round.cancel"] && (<Card className="border-slate-200 shadow-sm">
           <CardHeader><CardTitle className="flex items-center gap-2 text-lg"><Ban className="size-5 text-rose-600" /> চলতি রাউন্ড বাতিল</CardTitle><CardDescription>ফলাফল প্রকাশের আগে বাতিল করলে সব বেট প্লেয়ারকে ফেরত দেওয়া হয়। বেট বেশি হলে আরেকজন অ্যাডমিনের অনুমোদন লাগে (সুপার অ্যাডমিনের লাগে না)।</CardDescription></CardHeader>
           <CardContent className="space-y-3">
             <Textarea value={cancelReason} onChange={(event) => setCancelReason(event.target.value)} placeholder="বাতিলের কারণ (যেমন: সার্ভারে সমস্যা, ভুল কনফিগ)" />
@@ -145,10 +150,10 @@ export function GameOpsPanel({ slug, gameName }: { slug: GameSlug; gameName: str
               </div>
             ))}
           </CardContent>
-        </Card>
+        </Card>)}
       </div>
 
-      <Card className="border-slate-200 shadow-sm">
+      {can["round.read"] && (<Card className="border-slate-200 shadow-sm">
         <CardHeader><CardTitle className="text-lg">সাম্প্রতিক রাউন্ড</CardTitle><CardDescription>প্রতি ১০ সেকেন্ডে আপডেট হয়।</CardDescription></CardHeader>
         <CardContent className="overflow-x-auto">
           {rounds.isError && <AdminErrorAlert error={rounds.error} onRetry={() => void rounds.refetch()} compact />}
@@ -169,10 +174,10 @@ export function GameOpsPanel({ slug, gameName }: { slug: GameSlug; gameName: str
           </table>
           {rounds.data && rounds.data.data.length === 0 && <p className="py-3 text-sm text-slate-500">এখনো কোনো রাউন্ড হয়নি।</p>}
         </CardContent>
-      </Card>
+      </Card>)}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="border-slate-200 shadow-sm">
+        {can["ops.read"] && (<Card className="border-slate-200 shadow-sm">
           <CardHeader><CardTitle className="flex items-center gap-2 text-lg"><Bell className="size-5 text-amber-500" /> খোলা অ্যালার্ট</CardTitle><CardDescription>সিস্টেম যে সমস্যাগুলো নিজে ধরেছে (সব গেমের)। দেখলে “দেখেছি”, সমাধান হলে “সমাধান হয়েছে” চাপুন।</CardDescription></CardHeader>
           <CardContent className="space-y-2">
             {alerts.isError && <AdminErrorAlert error={alerts.error} onRetry={() => void alerts.refetch()} compact />}
@@ -188,9 +193,9 @@ export function GameOpsPanel({ slug, gameName }: { slug: GameSlug; gameName: str
               </div>
             ))}
           </CardContent>
-        </Card>
+        </Card>)}
 
-        <Card className="border-slate-200 shadow-sm">
+        {can["wallet.read"] && (<Card className="border-slate-200 shadow-sm">
           <CardHeader><CardTitle className="flex items-center gap-2 text-lg"><UserRound className="size-5" /> প্লেয়ারের হিসাব ({gameName})</CardTitle><CardDescription>এই গেমে একজন প্লেয়ার কত বেট করেছে, কত জিতেছে, কত ফেরত পেয়েছে।</CardDescription></CardHeader>
           <CardContent className="space-y-3">
             <form onSubmit={findPlayer} className="flex gap-2"><Input value={playerInput} onChange={(event) => setPlayerInput(event.target.value)} placeholder="প্লেয়ার আইডি" aria-label="প্লেয়ার আইডি" /><Button disabled={!playerInput.trim()}><Search /> খুঁজুন</Button></form>
@@ -205,10 +210,10 @@ export function GameOpsPanel({ slug, gameName }: { slug: GameSlug; gameName: str
               </div>
             )}
           </CardContent>
-        </Card>
+        </Card>)}
       </div>
 
-      <Card className="border-slate-200 shadow-sm">
+      {can["audit.read"] && (<Card className="border-slate-200 shadow-sm">
         <CardHeader><CardTitle className="flex items-center gap-2 text-lg"><ClipboardList className="size-5" /> অ্যাডমিন কার্যকলাপ</CardTitle><CardDescription>সাম্প্রতিক অ্যাডমিন কাজের রেকর্ড (কে, কখন, কী)।</CardDescription></CardHeader>
         <CardContent className="space-y-1">
           {audit.isError && <AdminErrorAlert error={audit.error} onRetry={() => void audit.refetch()} compact />}
@@ -222,7 +227,7 @@ export function GameOpsPanel({ slug, gameName }: { slug: GameSlug; gameName: str
           ))}
           {audit.data && audit.data.data.length === 0 && <p className="text-sm text-slate-500">কোনো রেকর্ড নেই।</p>}
         </CardContent>
-      </Card>
+      </Card>)}
     </div>
   );
 }

@@ -80,11 +80,11 @@ export function BotPolicyCard() {
   const reasonOk = reason.trim().length >= 3;
 
   return (
-    <Card className="border-slate-200 shadow-sm">
+    <Card className="border-line shadow-none rounded-2xl">
       <CardHeader>
         <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div>
-            <CardTitle className="flex items-center gap-2 text-lg"><Bot className="size-5 text-sky-600" /> বট ও কুলিং নিয়ম</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-lg"><Bot className="size-5 text-coin" /> বট ও কুলিং নিয়ম</CardTitle>
             <CardDescription>টেবিলে কয়টি বট থাকবে, টানা বা বড় জয়ের পর প্লেয়ার কতক্ষণ জিতবে না, জ্যাকপট কত ঘন ঘন হবে। সেভ করলেই সাথে সাথে চালু হয়।</CardDescription>
           </div>
           <div className="w-full md:w-72"><AdminSelect label="গেম" value={game} onValueChange={(next) => setGame(next as HouseProfitGameCode)} options={GAME_CODES.map((code) => ({ value: code, label: GAME_NAMES_BN[code] }))} /></div>
@@ -92,12 +92,12 @@ export function BotPolicyCard() {
       </CardHeader>
       <CardContent className="space-y-4">
         {policy.isError && <AdminErrorAlert error={policy.error} onRetry={() => void policy.refetch()} compact />}
-        {policy.isLoading && <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="size-4 animate-spin" /> লোড হচ্ছে…</p>}
+        {policy.isLoading && <p className="flex items-center gap-2 text-sm text-muted"><Loader2 className="size-4 animate-spin" /> লোড হচ্ছে…</p>}
         {policy.data && form && (
           <>
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <Badge variant={policy.data.source === "game" ? "default" : "secondary"}>{SOURCE_LABELS_BN[policy.data.source].label}</Badge>
-              <span className="text-slate-500">{SOURCE_LABELS_BN[policy.data.source].hint}</span>
+              <span className="text-muted">{SOURCE_LABELS_BN[policy.data.source].hint}</span>
             </div>
             <div className="grid gap-3 md:grid-cols-2">
               {(Object.keys(BOT_FIELDS_BN) as Array<keyof BotPolicySettings>).map((key) => {
@@ -106,9 +106,9 @@ export function BotPolicyCard() {
                 const error = errors[key] ?? serverErrors[key];
                 const id = `bot-${key}`;
                 return (
-                  <div key={key} className="space-y-1.5 rounded-lg border border-slate-200 p-3">
+                  <div key={key} className="space-y-1.5 rounded-lg border border-line p-3">
                     <div className="flex items-center justify-between gap-3">
-                      <Label htmlFor={id} className="text-sm font-semibold">{meta.label}{meta.unit ? <span className="ml-1 font-normal text-slate-500">({meta.unit})</span> : null}</Label>
+                      <Label htmlFor={id} className="text-sm font-semibold">{meta.label}{meta.unit ? <span className="ml-1 font-normal text-muted">({meta.unit})</span> : null}</Label>
                       {typeof value === "boolean" && <Switch id={id} checked={value} disabled={!canManage} onCheckedChange={(checked) => setForm({ ...form, [key]: checked })} />}
                     </div>
                     {typeof value !== "boolean" && (
@@ -125,16 +125,16 @@ export function BotPolicyCard() {
                         onChange={(event) => setForm({ ...form, [key]: typeof value === "string" ? event.target.value.replace(/[^\d]/g, "") : event.target.value === "" ? Number.NaN : Number(event.target.value) })}
                       />
                     )}
-                    {typeof value === "string" && !error && <p className="text-xs text-slate-500">= {formatCoinsBn(value)} কয়েন</p>}
-                    <p className="text-xs leading-relaxed text-slate-500">{meta.help}</p>
-                    {key === "enabled" && value === false && <p className="rounded-md bg-rose-50 p-2 text-xs text-rose-700">এটি বন্ধ থাকলে এই গেমে লাভ নিয়ন্ত্রণ একেবারেই কাজ করবে না।</p>}
-                    {error && <p className="text-xs font-medium text-rose-600">{error}</p>}
+                    {typeof value === "string" && !error && <p className="text-xs text-muted">= {formatCoinsBn(value)} কয়েন</p>}
+                    <p className="text-xs leading-relaxed text-muted">{meta.help}</p>
+                    {key === "enabled" && value === false && <p className="rounded-md bg-loss-soft p-2 text-xs text-loss">এটি বন্ধ থাকলে এই গেমে লাভ নিয়ন্ত্রণ একেবারেই কাজ করবে না।</p>}
+                    {error && <p className="text-xs font-medium text-loss">{error}</p>}
                   </div>
                 );
               })}
             </div>
             {canManage && (
-              <div className="space-y-3 rounded-lg border border-sky-100 bg-sky-50/40 p-4">
+              <div className="space-y-3 rounded-lg border border-line bg-paper p-4">
                 <Label htmlFor="bot-reason" className="font-semibold">পরিবর্তনের কারণ</Label>
                 <Textarea id="bot-reason" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="যেমন: টেবিল ফাঁকা দেখাচ্ছিল, তাই বট বাড়ানো হলো" />
                 <div className="flex flex-wrap gap-2">
@@ -142,8 +142,8 @@ export function BotPolicyCard() {
                   <Button variant="outline" disabled={!hasChanges} onClick={() => setForm(policy.data!.policy)}><RotateCcw /> বদল বাতিল</Button>
                   {game !== "default" && policy.data.source === "game" && <Button variant="outline" disabled={!reasonOk || save.isPending} onClick={() => save.mutate({ reset_to_default: true })}>ডিফল্টে ফেরান</Button>}
                 </div>
-                {hasErrors && <p className="text-xs font-medium text-rose-600">লাল চিহ্নিত ঘরগুলো ঠিক করুন।</p>}
-                {hasChanges && !reasonOk && <p className="text-xs text-slate-500">সেভ করতে কমপক্ষে ৩ অক্ষরের কারণ লিখুন।</p>}
+                {hasErrors && <p className="text-xs font-medium text-loss">লাল চিহ্নিত ঘরগুলো ঠিক করুন।</p>}
+                {hasChanges && !reasonOk && <p className="text-xs text-muted">সেভ করতে কমপক্ষে ৩ অক্ষরের কারণ লিখুন।</p>}
               </div>
             )}
           </>
@@ -191,9 +191,9 @@ export function PlayerRiskCard() {
   };
 
   return (
-    <Card className="border-slate-200 shadow-sm">
+    <Card className="border-line shadow-none rounded-2xl">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg"><UserRound className="size-5 text-emerald-600" /> প্লেয়ারের অবস্থা</CardTitle>
+        <CardTitle className="flex items-center gap-2 text-lg"><UserRound className="size-5 text-ledger" /> প্লেয়ারের অবস্থা</CardTitle>
         <CardDescription>কোনো প্লেয়ার কেন জিতছে না বা কেন বেশি জিতছে তা দেখুন, দরকার হলে রিসেট করুন। প্লেয়ার আইডি Platform Users পেজে পাবেন।</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -202,21 +202,21 @@ export function PlayerRiskCard() {
           <Button disabled={!input.trim()}><Search /> খুঁজুন</Button>
         </form>
         {risk.isError && <AdminErrorAlert error={risk.error} onRetry={() => void risk.refetch()} compact />}
-        {risk.isLoading && userId && <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="size-4 animate-spin" /> খোঁজা হচ্ছে…</p>}
+        {risk.isLoading && userId && <p className="flex items-center gap-2 text-sm text-muted"><Loader2 className="size-4 animate-spin" /> খোঁজা হচ্ছে…</p>}
         {data && (
           <div className="space-y-4">
-            {!data.has_history && <p className="text-sm text-slate-500">এই প্লেয়ার এখনো কোনো সেটেল হওয়া রাউন্ডে খেলেনি।</p>}
+            {!data.has_history && <p className="text-sm text-muted">এই প্লেয়ার এখনো কোনো সেটেল হওয়া রাউন্ডে খেলেনি।</p>}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <Stat label="কুলিং বাকি" value={`${data.cooling_remaining.toLocaleString("bn-BD")} রাউন্ড`} hint={data.cooling_remaining > 0 ? "এই সময়ে প্লেয়ারের অপশন জিতবে না।" : "কুলিং নেই।"} />
               <Stat label="টানা জয়" value={data.win_streak.toLocaleString("bn-BD")} hint="টানা কতবার জিতেছে।" />
               <Stat label="জ্যাকপট লক বাকি" value={`${data.jackpot_cooldown_remaining.toLocaleString("bn-BD")} রাউন্ড`} hint="এই সময়ে জ্যাকপট পাবে না।" />
               <Stat label="আজীবন বেট" value={`${formatCoinsBn(data.lifetime_wagered)} কয়েন`} hint={`মোট জিতেছে ${formatCoinsBn(data.lifetime_payout)} কয়েন`} />
-              <Stat label="আজীবন প্লেয়ারের লাভ/লস" value={`${net > 0n ? "+" : ""}${formatCoinsBn(data.lifetime_net_profit)} কয়েন`} hint={data.is_lifetime_profitable ? "প্লেয়ার লাভে আছে।" : net < 0n ? "প্লেয়ার লসে আছে।" : "সমান।"} tone={net > 0n ? "text-rose-600" : "text-emerald-600"} />
+              <Stat label="আজীবন প্লেয়ারের লাভ/লস" value={`${net > 0n ? "+" : ""}${formatCoinsBn(data.lifetime_net_profit)} কয়েন`} hint={data.is_lifetime_profitable ? "প্লেয়ার লাভে আছে।" : net < 0n ? "প্লেয়ার লসে আছে।" : "সমান।"} tone={net > 0n ? "text-loss" : "text-ledger"} />
               <Stat label={`শেষ ${data.window_days.toLocaleString("bn-BD")} দিনের লাভ/লস`} value={`${windowNet > 0n ? "+" : ""}${formatCoinsBn(data.window_net_profit)} কয়েন`} hint={data.is_net_loser ? "হারানো প্লেয়ার হিসেবে কিছু বাড়তি সুযোগ পাবে।" : "বাড়তি সুযোগ পাবে না।"} />
             </div>
-            {data.updated_at && <p className="text-xs text-slate-400">শেষ আপডেট: {formatDateTimeBn(data.updated_at)}</p>}
+            {data.updated_at && <p className="text-xs text-muted">শেষ আপডেট: {formatDateTimeBn(data.updated_at)}</p>}
             {canReset && data.has_history && (
-              <div className="space-y-3 rounded-lg border border-emerald-100 bg-emerald-50/40 p-4">
+              <div className="space-y-3 rounded-lg border border-line bg-paper p-4">
                 <p className="text-sm font-semibold">কী রিসেট করবেন?</p>
                 {(Object.keys(flags) as Array<keyof typeof flags>).map((key) => (
                   <label key={key} className="flex items-center gap-3 text-sm"><Switch checked={flags[key]} onCheckedChange={(checked) => setFlags({ ...flags, [key]: checked })} />{FLAG_LABELS[key]}</label>
@@ -234,10 +234,10 @@ export function PlayerRiskCard() {
 
 function Stat({ label, value, hint, tone }: { label: string; value: string; hint: string; tone?: string }) {
   return (
-    <div className="rounded-lg border border-slate-200 p-3">
-      <p className="text-xs font-semibold text-slate-500">{label}</p>
-      <p className={`mt-1 text-lg font-bold ${tone ?? "text-slate-950"}`}>{value}</p>
-      <p className="mt-0.5 text-xs text-slate-500">{hint}</p>
+    <div className="rounded-lg border border-line p-3">
+      <p className="text-xs font-semibold text-muted">{label}</p>
+      <p className={`mt-1 text-lg font-bold ${tone ?? "text-navy"}`}>{value}</p>
+      <p className="mt-0.5 text-xs text-muted">{hint}</p>
     </div>
   );
 }

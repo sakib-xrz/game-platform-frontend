@@ -1,5 +1,5 @@
-import { AnalyticsAdminPanel } from "@/components/admin/analytics-admin-panel";
+import { Dashboard } from "@/components/admin/dashboard/dashboard";
 
 export default function DashboardPage() {
-  return <AnalyticsAdminPanel />;
+  return <Dashboard />;
 }
