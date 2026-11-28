@@ -89,6 +89,7 @@ export function PlayersSection({ period }: { period: Period }) {
             caption="প্লেয়ারদের তালিকা"
             rows={users.data?.data ?? []}
             rowKey={(row) => row.platform_user_id}
+            loading={users.isLoading}
             onRowClick={setSelected}
             selectedKey={selected?.platform_user_id}
             empty={

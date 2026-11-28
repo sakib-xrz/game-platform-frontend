@@ -118,6 +118,7 @@ export function Dashboard() {
             caption="গেম অনুযায়ী লাভ-লস"
             rows={overview.data?.by_game ?? []}
             rowKey={(row) => row.game_code}
+            loading={overview.isLoading}
             empty={<EmptyState title="এই সময়ে কোনো গেমে বেট হয়নি" />}
             columns={[
               { key: "game", header: "গেম", primary: true, cell: (row) => (row.game_code === "TEEN_PATTI" ? "তিন পাত্তি" : row.game_name) },

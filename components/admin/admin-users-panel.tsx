@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/select";
 import { adminClient } from "@/lib/admin-client";
 import { AdminErrorAlert } from "@/components/admin/admin-ui";
-import { EmptyState, PageHeader, ResponsiveTable, Section, SkeletonBlock, StatCard } from "@/components/admin/ui";
+import { EmptyState, PageHeader, ResponsiveTable, Section, StatCard } from "@/components/admin/ui";
 import { formatCount, formatRelative } from "@/lib/admin-format";
 import { cn } from "@/lib/utils";
 import { notifyAdminError } from "@/lib/admin-error-notify";
@@ -186,10 +186,9 @@ export function AdminUsersPanel() {
 
       <Section title="অ্যাডমিন অ্যাকাউন্ট" description="নিজের অ্যাকাউন্ট এখান থেকে বন্ধ করা যায় না।">
         {admins.isError && <AdminErrorAlert error={admins.error} onRetry={() => void admins.refetch()} compact />}
-        {admins.isLoading ? (
-          <SkeletonBlock className="h-40 w-full" />
-        ) : (
+        {(
           <ResponsiveTable
+            loading={admins.isLoading}
             rows={visibleAdmins}
             rowKey={(record) => record.id}
             empty={<EmptyState title="কোনো অ্যাডমিন নেই" description="“নতুন অ্যাডমিন” চেপে প্রথম অ্যাকাউন্ট তৈরি করুন।" />}

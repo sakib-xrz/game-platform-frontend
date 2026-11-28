@@ -45,6 +45,21 @@ export function EmptyState({ title, description, action, icon }: { title: string
   );
 }
 
+/** Placeholder for a list of cards (alerts, history, approvals) until data arrives. */
+export function ListSkeleton({ items = 3 }: { items?: number }) {
+  return (
+    <ul className="space-y-3" role="status" aria-label="লোড হচ্ছে" aria-busy="true">
+      {Array.from({ length: items }, (_, index) => (
+        <li key={index} className="space-y-2 rounded-xl border border-line p-4">
+          <span className="block h-4 w-1/3 animate-pulse rounded bg-slate-200/70" />
+          <span className="block h-3 w-full animate-pulse rounded bg-slate-100" />
+          <span className="block h-3 w-2/3 animate-pulse rounded bg-slate-100" />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Grey placeholder blocks while data loads. */
 export function SkeletonBlock({ className }: { className?: string }) {
   return <div className={cn("animate-pulse rounded-lg bg-slate-200/70", className)} aria-hidden="true" />;

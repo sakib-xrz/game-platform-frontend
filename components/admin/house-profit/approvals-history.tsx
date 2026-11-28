@@ -5,7 +5,7 @@ import { CheckCircle2, Loader2, RotateCcw, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { AdminErrorAlert } from "@/components/admin/admin-ui";
 import { useAdminIdentity } from "@/components/admin/admin-gate";
-import { EmptyState, Section } from "@/components/admin/ui";
+import { EmptyState, ListSkeleton, Section } from "@/components/admin/ui";
 import { adminClient } from "@/lib/admin-client";
 import { notifyAdminError } from "@/lib/admin-error-notify";
 import { formatDateTime, formatRelative } from "@/lib/admin-format";
@@ -51,6 +51,7 @@ function Approvals() {
   return (
     <Section title="অপেক্ষমাণ অনুরোধ" description="অনুরোধকারী নিজে অনুমোদন দিতে পারেন না। অনুমোদনের পর অনুরোধকারী “চালু করুন” চাপলে নতুন নিয়ম কার্যকর হয়।">
       {approvals.isError && <AdminErrorAlert error={approvals.error} onRetry={() => void approvals.refetch()} compact />}
+      {approvals.isLoading && <ListSkeleton items={2} />}
       {approvals.data && approvals.data.length === 0 && <EmptyState title="কোনো অনুরোধ অপেক্ষায় নেই" description="নতুন কোনো পরিবর্তনের অনুরোধ এলে এখানে দেখাবে।" />}
       <ul className="space-y-3">
         {(approvals.data ?? []).map((approval) => {
@@ -114,6 +115,7 @@ function History({ game }: { game: HouseProfitGameCode }) {
   return (
     <Section title={`পরিবর্তনের ইতিহাস — ${GAME_NAMES_BN[game]}`} description="কে কখন কী বদলেছেন। কোনো পরিবর্তনের আগের অবস্থায় ফিরতে “আগের নিয়মে ফেরান” চাপুন।">
       {history.isError && <AdminErrorAlert error={history.error} onRetry={() => void history.refetch()} compact />}
+      {history.isLoading && <ListSkeleton />}
       {history.data && history.data.length === 0 && <EmptyState title="এখনো কোনো পরিবর্তন হয়নি" />}
       <ol className="relative space-y-4 border-l border-line pl-5">
         {(history.data ?? []).map((entry) => {

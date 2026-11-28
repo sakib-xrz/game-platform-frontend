@@ -101,9 +101,10 @@ export function BalanceAdjustmentPanel() {
           <ResponsiveTable
             rows={wallets.data?.data ?? []}
             rowKey={(row) => row.id}
+            loading={wallets.isLoading}
             onRowClick={(row) => { setSelected(row); setConfirming(false); }}
             selectedKey={selected?.id}
-            empty={wallets.isLoading ? null : <EmptyState title="কোনো ওয়ালেট পাওয়া যায়নি" description="আইডি ঠিক আছে কিনা দেখুন। প্লেয়ার একবার গেম খুললে তার ওয়ালেট তৈরি হয়।" />}
+            empty={<EmptyState title="কোনো ওয়ালেট পাওয়া যায়নি" description="আইডি ঠিক আছে কিনা দেখুন। প্লেয়ার একবার গেম খুললে তার ওয়ালেট তৈরি হয়।" />}
             columns={[
               { key: "user", header: "ইউজার আইডি", primary: true, cell: (row) => <span className="break-all font-medium">{row.user_id}</span> },
               { key: "balance", header: "ব্যালান্স", align: "right", cell: (row) => <span className="font-semibold">{formatCoins(row.balance)}</span> },

@@ -124,9 +124,10 @@ export function PlatformUsersAdminPanel() {
         <ResponsiveTable
           rows={users.data?.data ?? []}
           rowKey={(row) => row.id}
+          loading={users.isLoading}
           onRowClick={setSelected}
           selectedKey={selected?.id}
-          empty={users.isLoading ? <SkeletonBlock className="h-40 w-full" /> : <EmptyState title="কোনো ইউজার পাওয়া যায়নি" description={debounced ? "অন্য নাম বা আইডি দিয়ে খুঁজুন।" : "হোস্ট অ্যাপ থেকে কেউ এখনো গেমে আসেনি।"} />}
+          empty={<EmptyState title="কোনো ইউজার পাওয়া যায়নি" description={debounced ? "অন্য নাম বা আইডি দিয়ে খুঁজুন।" : "হোস্ট অ্যাপ থেকে কেউ এখনো গেমে আসেনি।"} />}
           columns={[
             {
               key: "user",

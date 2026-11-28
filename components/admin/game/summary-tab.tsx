@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AdminSelect } from "@/components/admin/admin-ui";
 import { useAdminIdentity } from "@/components/admin/admin-gate";
-import { Section } from "@/components/admin/ui";
+import { Section, SkeletonBlock } from "@/components/admin/ui";
 import { adminClient } from "@/lib/admin-client";
 import { notifyAdminError } from "@/lib/admin-error-notify";
 import { formatCoins, formatRelative } from "@/lib/admin-format";
@@ -66,7 +66,9 @@ export function SummaryTab({ game, runtime }: { game: GameDescriptor; runtime: A
       </Section>
 
       <Section title="লাভ নিয়ন্ত্রণ এখন কী করছে" description="এই গেমের শেষ রাউন্ডে নেওয়া সিদ্ধান্ত।">
-        {modeInfo ? (
+        {live.isLoading ? (
+          <SkeletonBlock className="h-20 w-full" />
+        ) : modeInfo ? (
           <div>
             <p className="text-lg font-semibold">{modeInfo.label}</p>
             <p className="mt-1 leading-relaxed text-muted">{modeInfo.meaning}</p>

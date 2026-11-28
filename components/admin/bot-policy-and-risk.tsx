@@ -13,6 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { AdminErrorAlert, AdminSelect } from "@/components/admin/admin-ui";
 import { adminClient } from "@/lib/admin-client";
+import { SkeletonBlock } from "@/components/admin/ui";
 import { adminFieldErrors, notifyAdminError } from "@/lib/admin-error-notify";
 import { hasAdminPermission } from "@/lib/admin-permissions";
 import { BOT_FIELDS_BN, GAME_CODES, GAME_NAMES_BN, SOURCE_LABELS_BN, formatCoinsBn, formatDateTimeBn } from "@/lib/house-profit-labels";
@@ -92,7 +93,7 @@ export function BotPolicyCard() {
       </CardHeader>
       <CardContent className="space-y-4">
         {policy.isError && <AdminErrorAlert error={policy.error} onRetry={() => void policy.refetch()} compact />}
-        {policy.isLoading && <p className="flex items-center gap-2 text-sm text-muted"><Loader2 className="size-4 animate-spin" /> লোড হচ্ছে…</p>}
+        {policy.isLoading && <SkeletonBlock className="h-64 w-full" />}
         {policy.data && form && (
           <>
             <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -202,7 +203,7 @@ export function PlayerRiskCard() {
           <Button disabled={!input.trim()}><Search /> খুঁজুন</Button>
         </form>
         {risk.isError && <AdminErrorAlert error={risk.error} onRetry={() => void risk.refetch()} compact />}
-        {risk.isLoading && userId && <p className="flex items-center gap-2 text-sm text-muted"><Loader2 className="size-4 animate-spin" /> খোঁজা হচ্ছে…</p>}
+        {risk.isLoading && userId && <SkeletonBlock className="h-40 w-full" />}
         {data && (
           <div className="space-y-4">
             {!data.has_history && <p className="text-sm text-muted">এই প্লেয়ার এখনো কোনো সেটেল হওয়া রাউন্ডে খেলেনি।</p>}

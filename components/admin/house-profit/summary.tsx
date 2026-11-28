@@ -96,6 +96,7 @@ export function HouseProfitSummary() {
       <Section title={<span className="flex items-center gap-2"><Activity className="size-5 text-coin" /> এখন কোন নিয়ম চলছে</span>} description="প্রতিটি গেমের শেষ রাউন্ডে লাভ নিয়ন্ত্রণ কী সিদ্ধান্ত নিয়েছে। প্রতি 5 সেকেন্ডে আপডেট হয়।">
         {live.isError && <AdminErrorAlert error={live.error} onRetry={() => void live.refetch()} compact />}
         {live.data && !live.data.live_available && <p className="mb-3 rounded-xl bg-coin-soft p-3 text-sm">লাইভ তথ্য এখন পাওয়া যাচ্ছে না (Redis সংযোগ নেই)। হিসাব ঠিক থাকবে, শুধু এই অংশ খালি থাকবে।</p>}
+        {live.isLoading && <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((index) => <SkeletonBlock key={index} className="h-32" />)}</div>}
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           {(live.data?.games ?? []).map((game) => {
             const mode = game.last?.mode as SteeringMode | null | undefined;
@@ -129,6 +130,7 @@ export function HouseProfitSummary() {
         <ResponsiveTable
           rows={overview.data?.games ?? []}
           rowKey={(row) => row.game_code}
+          loading={overview.isLoading}
           columns={[
             { key: "game", header: "গেম", primary: true, cell: (row) => GAME_NAMES_BN[row.game_code] },
             { key: "status", header: "অবস্থা", cell: (row) => <span className={cn("rounded-full px-2 py-0.5 text-sm font-medium", STATUS_TONE[STATUS_LABELS_BN[row.status].variant])}>{STATUS_LABELS_BN[row.status].label}</span> },
@@ -141,7 +143,8 @@ export function HouseProfitSummary() {
       </Section>
 
       <Section title="দিনভিত্তিক লাভ-লস" description={`সবুজ = লাভ, লাল = লস। ${period === "monthly" ? "শেষ 30 দিন" : "শেষ 14 দিন"}।`}>
-        <div className="h-64 w-full">
+        {overview.isLoading && <SkeletonBlock className="h-64 w-full" />}
+        <div className={overview.isLoading ? "hidden" : "h-64 w-full"}>
           <ResponsiveContainer>
             <BarChart data={(overview.data?.daily_chart ?? []).map((row) => ({ ...row, profit: Number(row.house_profit) }))}>
               <CartesianGrid vertical={false} stroke="var(--color-line)" />

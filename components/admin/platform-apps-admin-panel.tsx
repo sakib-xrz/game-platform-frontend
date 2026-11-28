@@ -38,7 +38,7 @@ import { notifyAdminError } from "@/lib/admin-error-notify";
 import { hasAdminPermission } from "@/lib/admin-permissions";
 import type { PlatformAppRecord } from "@/types/admin";
 import { AdminErrorAlert, ConfirmDialog } from "@/components/admin/admin-ui";
-import { EmptyState, PageHeader, ResponsiveTable, Section, SkeletonBlock, StatCard } from "@/components/admin/ui";
+import { EmptyState, PageHeader, ResponsiveTable, Section, StatCard } from "@/components/admin/ui";
 import { formatCount } from "@/lib/admin-format";
 import { cn } from "@/lib/utils";
 import { IntegrationGuideModal } from "./integration-guide-modal";
@@ -261,10 +261,9 @@ export function PlatformAppsAdminPanel() {
         description={<>“লোকাল ওয়ালেট” মানে কয়েন এই গেম প্ল্যাটফর্মে থাকে। “সিমলেস” মানে কয়েন হোস্ট অ্যাপে থাকে, প্রতিটি বেটে সেখান থেকে কাটা ও যোগ হয়।</>}
       >
         {apps.isError && <AdminErrorAlert error={apps.error} onRetry={() => void apps.refetch()} compact />}
-        {apps.isLoading ? (
-          <SkeletonBlock className="h-40 w-full" />
-        ) : (
+        {(
           <ResponsiveTable
+            loading={apps.isLoading}
             rows={apps.data ?? []}
             rowKey={(app) => app.id}
             empty={

@@ -6,7 +6,7 @@ import { CheckCircle2, Search, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { AdminErrorAlert } from "@/components/admin/admin-ui";
 import { useAdminIdentity } from "@/components/admin/admin-gate";
-import { Coins, EmptyState, ResponsiveTable, Section } from "@/components/admin/ui";
+import { Coins, EmptyState, ListSkeleton, ResponsiveTable, Section, SkeletonBlock } from "@/components/admin/ui";
 import { adminClient } from "@/lib/admin-client";
 import { notifyAdminError } from "@/lib/admin-error-notify";
 import { formatCoins, formatCount, formatDateTime, formatRelative } from "@/lib/admin-format";
@@ -31,6 +31,7 @@ function PlayerLookup({ slug }: { slug: GameSlug }) {
         </label>
         <button type="submit" disabled={!input.trim()} className="h-10 rounded-lg bg-navy px-4 font-medium text-white disabled:opacity-40">খুঁজুন</button>
       </form>
+      {player.isFetching && !player.data && <div className="mt-4"><SkeletonBlock className="h-14 w-full" /></div>}
       {player.isError && <div className="mt-3"><AdminErrorAlert error={player.error} onRetry={() => void player.refetch()} compact /></div>}
       {player.data && (
         <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
@@ -63,6 +64,7 @@ export function RoundsTab({ slug }: { slug: GameSlug }) {
         <ResponsiveTable<AdminRoundSummary>
           rows={rounds.data?.data ?? []}
           rowKey={(row) => row.id}
+          loading={rounds.isLoading}
           empty={<EmptyState title="এখনো কোনো রাউন্ড হয়নি" />}
           columns={[
             { key: "round", header: "রাউন্ড", primary: true, cell: (row) => <span className="font-semibold">#{row.round_number}</span> },
@@ -120,6 +122,7 @@ export function AlertsTab({ slug }: { slug: GameSlug }) {
       }
     >
       {alerts.isError && <AdminErrorAlert error={alerts.error} onRetry={() => void alerts.refetch()} compact />}
+      {alerts.isLoading && <ListSkeleton />}
       {alerts.data?.data.length === 0 && <EmptyState title={status === "open" ? "কোনো খোলা অ্যালার্ট নেই" : "এই তালিকা খালি"} description={status === "open" ? "সব ঠিকঠাক চলছে।" : undefined} />}
       <ul className="space-y-3">
         {(alerts.data?.data ?? []).map((alert) => {
@@ -218,6 +221,7 @@ export function HistoryTab({ game }: { game: GameDescriptor }) {
       {can["audit.read"] && (
         <Section title="অ্যাডমিন কার্যকলাপ" description="কে, কখন, কী করেছেন — সবচেয়ে নতুন উপরে।">
           {audit.isError && <AdminErrorAlert error={audit.error} onRetry={() => void audit.refetch()} compact />}
+          {audit.isLoading && <ListSkeleton items={5} />}
           {audit.data?.data.length === 0 && <EmptyState title="কোনো রেকর্ড নেই" />}
           <ol className="divide-y divide-line">
             {(audit.data?.data ?? []).map((entry) => (
