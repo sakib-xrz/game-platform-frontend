@@ -17,7 +17,9 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   Legend,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -790,8 +792,10 @@ export function AnalyticsAdminPanel() {
                     </p>
                   </div>
                   <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2">
-                    <p className="text-xs text-slate-500">কোম্পানির লাভ</p>
-                    <p className="text-sm font-semibold tabular-nums text-slate-950">
+                    <p className="text-xs text-slate-500">
+                      {chartTotals.profit < 0 ? "কোম্পানির লস" : "কোম্পানির লাভ"}
+                    </p>
+                    <p className={`text-sm font-semibold tabular-nums ${chartTotals.profit < 0 ? "text-rose-600" : "text-emerald-600"}`}>
                       {formatCompactAmount(Math.round(chartTotals.profit))}
                     </p>
                   </div>
@@ -832,18 +836,21 @@ export function AnalyticsAdminPanel() {
                       axisLine={false}
                       tickLine={false}
                     />
+                    <ReferenceLine y={0} stroke="#94a3b8" />
                     <YAxis
                       tickFormatter={formatAxisTick}
                       tick={{ fontSize: 12, fill: "#64748b" }}
-                      width={52}
+                      width={64}
                       axisLine={false}
                       tickLine={false}
                     />
                     <Tooltip
                       formatter={(value, name) => [
                         formatInteger(String(value ?? 0)),
-                        CHART_SERIES.find((series) => series.key === name)
-                          ?.label ?? String(name),
+                        name === "profit" && Number(value) < 0
+                          ? "কোম্পানির লস"
+                          : CHART_SERIES.find((series) => series.key === name)
+                              ?.label ?? String(name),
                       ]}
                       labelFormatter={(label) => String(label)}
                       contentStyle={{
@@ -885,7 +892,15 @@ export function AnalyticsAdminPanel() {
                         fill="#10b981"
                         radius={[6, 6, 0, 0]}
                         maxBarSize={36}
-                      />
+                      >
+                        {/* Loss months go below zero in red; profit months stay green. */}
+                        {chartData.map((row) => (
+                          <Cell
+                            key={row.label}
+                            fill={Number(row.profit) < 0 ? "#e11d48" : "#10b981"}
+                          />
+                        ))}
+                      </Bar>
                     ) : null}
                   </BarChart>
                 </ResponsiveContainer>

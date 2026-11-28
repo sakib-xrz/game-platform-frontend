@@ -13,6 +13,8 @@ export const formatCompactAmount = (value: string | number | bigint | null | und
   try {
     const amount = BigInt(value);
     if (amount === 0n) return "0";
+    // Losses: format the size and keep the minus sign (e.g. -46.8M).
+    if (amount < 0n) return `-${formatCompactAmount(-amount)}`;
     if (amount >= 1_000_000_000n) {
       const whole = amount / 1_000_000_000n;
       const frac = (amount % 1_000_000_000n) / 100_000_000n;
