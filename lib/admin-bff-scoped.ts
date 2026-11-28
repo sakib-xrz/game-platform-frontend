@@ -60,3 +60,18 @@ export const PLAYER_RISK_ROUTES: Route[] = [
   { method: "GET", pattern: /^[^/]{1,200}$/ },
   { method: "POST", pattern: /^[^/]{1,200}\/reset$/ },
 ];
+
+/** Game operations endpoints shared by every game (rounds, alerts, audit, availability, cancel). */
+export const GAME_OPS_ROUTES: Route[] = [
+  { method: "GET", pattern: /^overview$/ },
+  { method: "GET", pattern: /^health$/ },
+  { method: "GET", pattern: /^metrics$/ },
+  { method: "GET", pattern: /^alerts$/ },
+  { method: "POST", pattern: /^alerts\/[A-Za-z0-9]{1,64}\/(acknowledge|resolve)$/ },
+  { method: "GET", pattern: /^audit-logs$/ },
+  { method: "GET", pattern: /^rounds$/ },
+  { method: "GET", pattern: /^rounds\/[A-Za-z0-9]{1,64}(\/(bets|result-verification))?$/ },
+  { method: "GET", pattern: /^users\/[^/]{1,200}$/ },
+  { method: "POST", pattern: /^availability$/ },
+  { method: "POST", pattern: /^cancel-current-round$/ },
+];

@@ -308,6 +308,19 @@ export const adminClient = {
     adminFetch<import("@/types/admin").AnalyticsUserDetail>(
       `/analytics/users/${encodeURIComponent(userId)}${query}`,
     ),
+  /** Operations endpoints that every game exposes under /api/admin/<slug>/… */
+  gameOps: (slug: import("@/types/admin").GameSlug) => ({
+    rounds: (query = "?page=1&limit=20") => adminFetchPaged<import("@/types/admin").AdminRoundSummary>(`/${slug}/rounds${query}`),
+    roundBets: (id: string, query = "?page=1&limit=50") => adminFetchPaged<import("@/types/admin").AdminRoundBet>(`/${slug}/rounds/${encodeURIComponent(id)}/bets${query}`),
+    alerts: (query = "?page=1&limit=20") => adminFetchPaged<import("@/types/admin").AdminOpsAlert>(`/${slug}/alerts${query}`),
+    acknowledgeAlert: (id: string) => adminFetch(`/${slug}/alerts/${encodeURIComponent(id)}/acknowledge`, { method: "POST" }),
+    resolveAlert: (id: string) => adminFetch(`/${slug}/alerts/${encodeURIComponent(id)}/resolve`, { method: "POST" }),
+    auditLogs: (query = "?page=1&limit=20") => adminFetchPaged<import("@/types/admin").AdminAuditLog>(`/${slug}/audit-logs${query}`),
+    setAvailability: (status: "active" | "paused" | "maintenance" | "disabled") => adminFetch(`/${slug}/availability`, { method: "POST", body: JSON.stringify({ status }) }),
+    cancelCurrentRound: (reason: string, approvalId?: string) =>
+      adminFetch<{ status?: string; approval_id?: string; round_id?: string; exposure?: string; expires_at?: string }>(`/${slug}/cancel-current-round`, { method: "POST", body: JSON.stringify({ reason, ...(approvalId ? { approval_id: approvalId } : {}) }) }),
+    player: (userId: string) => adminFetch<import("@/types/admin").AdminPlayerSummary>(`/${slug}/users/${encodeURIComponent(userId)}`),
+  }),
   houseProfit: {
     overview: (period: import("@/types/admin").HouseProfitPeriod = "daily") =>
       adminFetch<import("@/types/admin").HouseProfitOverview>(`/house-profit/overview?period=${encodeURIComponent(period)}`),

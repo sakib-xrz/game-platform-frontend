@@ -756,3 +756,17 @@ export type PlayerRiskState = {
 };
 
 
+
+export type GameSlug = "greedy" | "greedy-classic" | "lucky-77" | "teen-patti";
+
+export type AdminOpsAlert = {
+  id: string;
+  code: string;
+  severity: "info" | "warning" | "critical";
+  status: "open" | "acknowledged" | "resolved";
+  message: string;
+  source: string;
+  metadata: Record<string, unknown> | null;
+  first_seen_at: string;
+  last_seen_at: string;
+};
