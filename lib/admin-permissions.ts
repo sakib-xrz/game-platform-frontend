@@ -110,6 +110,15 @@ export const ASSIGNABLE_ROLES: Record<AdminRole, AdminRole[]> = {
   auditor: [],
 };
 
+const ROLE_LABELS_BN: Record<AdminRole, string> = {
+  dev_super_admin: "ডেভ সুপার অ্যাডমিন",
+  super_admin: "সুপার অ্যাডমিন",
+  game_operator: "গেম অপারেটর",
+  finance_operator: "ফাইন্যান্স অপারেটর",
+  support: "সাপোর্ট",
+  auditor: "অডিটর",
+};
+
 export function roleLabel(role: AdminRole): string {
-  return role.replaceAll("_", " ");
+  return ROLE_LABELS_BN[role] ?? role.replaceAll("_", " ");
 }

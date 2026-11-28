@@ -68,9 +68,9 @@ const CHART_SERIES: Array<{
   label: string;
   color: string;
 }> = [
-  { key: "sales", label: "Bets placed", color: "#0f172a" },
-  { key: "points_converted", label: "Coins added", color: "#0ea5e9" },
-  { key: "profit", label: "House profit", color: "#10b981" },
+  { key: "sales", label: "মোট বেট (কয়েন)", color: "#0f172a" },
+  { key: "points_converted", label: "যোগ হওয়া কয়েন", color: "#0ea5e9" },
+  { key: "profit", label: "কোম্পানির লাভ", color: "#10b981" },
 ];
 
 function formatDisplayDate(value: string) {
@@ -140,25 +140,25 @@ function startOfUtcMonth() {
 const DATE_PRESETS = [
   {
     id: "today",
-    label: "Today",
+    label: "আজ",
     from: () => startOfUtcDay(new Date()),
     to: () => new Date(),
   },
   {
     id: "7d",
-    label: "Last 7 days",
+    label: "শেষ ৭ দিন",
     from: () => daysAgo(6),
     to: () => new Date(),
   },
   {
     id: "30d",
-    label: "Last 30 days",
+    label: "শেষ ৩০ দিন",
     from: () => daysAgo(29),
     to: () => new Date(),
   },
   {
     id: "month",
-    label: "This month",
+    label: "এই মাস",
     from: () => startOfUtcMonth(),
     to: () => new Date(),
   },
@@ -339,7 +339,7 @@ function ErrorState({
       <p className="text-sm text-rose-700">{message}</p>
       <Button type="button" variant="outline" size="sm" onClick={onRetry}>
         <RefreshCw className="size-3.5" />
-        Retry
+        আবার চেষ্টা করুন
       </Button>
     </div>
   );
@@ -350,7 +350,7 @@ function OverviewSkeleton() {
     <>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {Array.from({ length: 4 }).map((_, index) => (
-          <KpiCard key={index} title="Loading" value="0" icon={Users} loading />
+          <KpiCard key={index} title="লোড হচ্ছে" value="0" icon={Users} loading />
         ))}
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
@@ -591,18 +591,18 @@ export function AnalyticsAdminPanel() {
             <span className="grid size-10 place-items-center rounded-2xl bg-slate-950 text-white shadow-sm">
               <LayoutDashboard className="size-5" />
             </span>
-            Dashboard
+            ড্যাশবোর্ড
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-500">
-            See how games are performing, how many coins players added, and what
-            the house kept.
+            গেমগুলো কেমন চলছে, প্লেয়াররা কত কয়েন যোগ করেছে, আর কোম্পানি কত
+            রেখেছে।
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm">
           <div className="flex items-col items-center gap-1.5">
             <div className="shrink-0 text-sm font-medium text-slate-700">
-              Show results for
+              যে সময়ের হিসাব দেখবেন
             </div>
             <div>
               <span className="hidden shrink-0 text-xs text-slate-500 lg:inline">
@@ -628,7 +628,7 @@ export function AnalyticsAdminPanel() {
             <Input
               id="analytics-from"
               type="date"
-              aria-label="Start date"
+              aria-label="শুরুর তারিখ"
               className="h-8 w-38"
               value={draftFrom}
               onChange={(event) => {
@@ -636,11 +636,11 @@ export function AnalyticsAdminPanel() {
                 setActivePreset("custom");
               }}
             />
-            <span className="text-xs text-slate-400">to</span>
+            <span className="text-xs text-slate-400">থেকে</span>
             <Input
               id="analytics-to"
               type="date"
-              aria-label="End date"
+              aria-label="শেষের তারিখ"
               className="h-8 w-38"
               value={draftTo}
               onChange={(event) => {
@@ -654,7 +654,7 @@ export function AnalyticsAdminPanel() {
               className="h-8"
               onClick={() => applyDateRange()}
             >
-              Apply
+              দেখান
             </Button>
           </div>
         </div>
@@ -667,7 +667,7 @@ export function AnalyticsAdminPanel() {
           message={
             overview.error instanceof Error
               ? overview.error.message
-              : "We couldn’t load the dashboard summary. Please try again."
+              : "ড্যাশবোর্ডের সারাংশ লোড হয়নি। আবার চেষ্টা করুন।"
           }
           onRetry={() => overview.refetch()}
         />
@@ -680,26 +680,26 @@ export function AnalyticsAdminPanel() {
         >
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             <KpiCard
-              title="Active players"
+              title="সক্রিয় প্লেয়ার"
               value={String(overview.data.summary.human_players)}
               icon={Users}
               iconTone="accent"
             />
             <KpiCard
-              title="Players losing"
+              title="হারছে এমন প্লেয়ার"
               value={String(overview.data.summary.human_losers)}
               icon={ArrowDownRight}
               tone="negative"
               iconTone="negative"
             />
             <KpiCard
-              title="Total bets"
+              title="মোট বেট"
               value={overview.data.summary.sales}
               icon={TrendingUp}
               iconTone="neutral"
             />
             <KpiCard
-              title="House profit"
+              title="কোম্পানির লাভ"
               value={overview.data.summary.profit}
               icon={ArrowUpRight}
               tone={profitTone}
@@ -709,16 +709,16 @@ export function AnalyticsAdminPanel() {
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             <BreakdownCard
-              title="Coins added"
+              title="যোগ হওয়া কয়েন"
               value={overview.data.summary.points_converted}
-              caption="Deposited this period"
+              caption="এই সময়ে জমা হয়েছে"
               rows={[
                 {
                   label: "Top-ups",
                   value: formatInteger(overview.data.summary.deposit_count),
                 },
                 {
-                  label: "Withdrawn",
+                  label: "তোলা হয়েছে",
                   value: formatInteger(overview.data.summary.withdrawals),
                 },
               ]}
@@ -729,15 +729,15 @@ export function AnalyticsAdminPanel() {
                 key={game.game_code}
                 title={game.game_name}
                 value={game.sales}
-                caption="Total bets"
+                caption="মোট বেট"
                 rows={[
                   {
-                    label: "Profit",
+                    label: "লাভ",
                     value: formatInteger(game.profit),
                     tone: signedTone(game.profit),
                   },
                   {
-                    label: "Paid out",
+                    label: "প্লেয়ারকে দেওয়া",
                     value: formatInteger(game.payout),
                   },
                 ]}
@@ -748,9 +748,9 @@ export function AnalyticsAdminPanel() {
           <Card>
             <CardHeader className="gap-3">
               <div>
-                <CardTitle>Monthly performance</CardTitle>
+                <CardTitle>মাসভিত্তিক অবস্থা</CardTitle>
                 <CardDescription className="mt-1">
-                  Last 6 months · compare bets, coins added, and house profit.
+                  শেষ ৬ মাস · বেট, যোগ হওয়া কয়েন আর কোম্পানির লাভ তুলনা করুন।
                 </CardDescription>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {CHART_SERIES.map((series) => {
@@ -779,13 +779,13 @@ export function AnalyticsAdminPanel() {
               {chartHasValues ? (
                 <div className="grid gap-2 sm:grid-cols-3">
                   <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2">
-                    <p className="text-xs text-slate-500">Total bets</p>
+                    <p className="text-xs text-slate-500">মোট বেট</p>
                     <p className="text-sm font-semibold tabular-nums text-slate-950">
                       {formatCompactAmount(Math.round(chartTotals.sales))}
                     </p>
                   </div>
                   <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2">
-                    <p className="text-xs text-slate-500">Coins added</p>
+                    <p className="text-xs text-slate-500">যোগ হওয়া কয়েন</p>
                     <p className="text-sm font-semibold tabular-nums text-slate-950">
                       {formatCompactAmount(
                         Math.round(chartTotals.points_converted),
@@ -793,7 +793,7 @@ export function AnalyticsAdminPanel() {
                     </p>
                   </div>
                   <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2">
-                    <p className="text-xs text-slate-500">House profit</p>
+                    <p className="text-xs text-slate-500">কোম্পানির লাভ</p>
                     <p className="text-sm font-semibold tabular-nums text-slate-950">
                       {formatCompactAmount(Math.round(chartTotals.profit))}
                     </p>
@@ -809,14 +809,14 @@ export function AnalyticsAdminPanel() {
                   message={
                     chartOverview.error instanceof Error
                       ? chartOverview.error.message
-                      : "We couldn’t load the monthly chart. Please try again."
+                      : "মাসিক চার্ট লোড হয়নি। আবার চেষ্টা করুন।"
                   }
                   onRetry={() => chartOverview.refetch()}
                 />
               ) : !chartHasValues ? (
                 <div className="flex h-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-200 bg-slate-50/60 text-sm text-slate-500">
                   <TrendingUp className="size-5 text-slate-400" />
-                  No monthly data for the last 6 months yet.
+                  শেষ ৬ মাসের কোনো তথ্য এখনো নেই।
                 </div>
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
@@ -902,15 +902,15 @@ export function AnalyticsAdminPanel() {
         <CardHeader className="gap-1">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <CardTitle>Player results</CardTitle>
+              <CardTitle>প্লেয়ারদের ফলাফল</CardTitle>
               <CardDescription className="mt-1">
-                Browse who won or lost. Click a player to see their bets.
+                কে জিতেছে বা হেরেছে দেখুন। কোনো প্লেয়ারে ক্লিক করলে তার বেট দেখা যাবে।
               </CardDescription>
             </div>
             {usersUpdating ? (
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
                 <Loader2 className="size-3 animate-spin" />
-                Refreshing…
+                রিফ্রেশ হচ্ছে…
               </span>
             ) : null}
           </div>
@@ -926,7 +926,7 @@ export function AnalyticsAdminPanel() {
                   setSearch(event.target.value);
                   setPage(1);
                 }}
-                placeholder="Search by name, email, or player ID"
+                placeholder="নাম, ইমেইল বা প্লেয়ার আইডি দিয়ে খুঁজুন"
               />
             </div>
             <Select
@@ -937,10 +937,10 @@ export function AnalyticsAdminPanel() {
               }}
             >
               <SelectTrigger className="h-9 w-full sm:w-44">
-                <SelectValue placeholder="All apps" />
+                <SelectValue placeholder="সব অ্যাপ" />
               </SelectTrigger>
               <SelectContent position="popper" className="z-100">
-                <SelectItem value="all">All apps</SelectItem>
+                <SelectItem value="all">সব অ্যাপ</SelectItem>
                 {(apps.data || []).map((app) => (
                   <SelectItem key={app.id} value={app.id}>
                     {app.app_name}
@@ -956,15 +956,15 @@ export function AnalyticsAdminPanel() {
               }}
             >
               <SelectTrigger className="h-9 w-full sm:w-40">
-                <SelectValue placeholder="Sort by" />
+                <SelectValue placeholder="সাজান" />
               </SelectTrigger>
               <SelectContent position="popper" className="z-100">
-                <SelectItem value="company_profit">House profit</SelectItem>
-                <SelectItem value="lost">Player lost</SelectItem>
-                <SelectItem value="won">Player won</SelectItem>
-                <SelectItem value="coins_added">Coins added</SelectItem>
-                <SelectItem value="net_result">Player net</SelectItem>
-                <SelectItem value="balance">Balance</SelectItem>
+                <SelectItem value="company_profit">কোম্পানির লাভ</SelectItem>
+                <SelectItem value="lost">প্লেয়ার হেরেছে</SelectItem>
+                <SelectItem value="won">প্লেয়ার জিতেছে</SelectItem>
+                <SelectItem value="coins_added">যোগ হওয়া কয়েন</SelectItem>
+                <SelectItem value="net_result">প্লেয়ারের নিট</SelectItem>
+                <SelectItem value="balance">ব্যালান্স</SelectItem>
               </SelectContent>
             </Select>
             <Select
@@ -975,11 +975,11 @@ export function AnalyticsAdminPanel() {
               }}
             >
               <SelectTrigger className="h-9 w-full sm:w-36">
-                <SelectValue placeholder="Direction" />
+                <SelectValue placeholder="ক্রম" />
               </SelectTrigger>
               <SelectContent position="popper" className="z-100">
-                <SelectItem value="desc">Highest first</SelectItem>
-                <SelectItem value="asc">Lowest first</SelectItem>
+                <SelectItem value="desc">বড় থেকে ছোট</SelectItem>
+                <SelectItem value="asc">ছোট থেকে বড়</SelectItem>
               </SelectContent>
             </Select>
             <Select
@@ -990,13 +990,13 @@ export function AnalyticsAdminPanel() {
               }}
             >
               <SelectTrigger className="h-9 w-fit">
-                <SelectValue placeholder="Rows" />
+                <SelectValue placeholder="প্রতি পেজে" />
               </SelectTrigger>
               <SelectContent position="popper" className="z-100">
-                <SelectItem value="10">10 / page</SelectItem>
-                <SelectItem value="20">20 / page</SelectItem>
-                <SelectItem value="50">50 / page</SelectItem>
-                <SelectItem value="100">100 / page</SelectItem>
+                <SelectItem value="10">১০টি / পেজ</SelectItem>
+                <SelectItem value="20">২০টি / পেজ</SelectItem>
+                <SelectItem value="50">৫০টি / পেজ</SelectItem>
+                <SelectItem value="100">১০০টি / পেজ</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -1008,7 +1008,7 @@ export function AnalyticsAdminPanel() {
               message={
                 users.error instanceof Error
                   ? users.error.message
-                  : "We couldn’t load players. Please try again."
+                  : "প্লেয়ারদের তালিকা লোড হয়নি। আবার চেষ্টা করুন।"
               }
               onRetry={() => users.refetch()}
             />
@@ -1023,14 +1023,14 @@ export function AnalyticsAdminPanel() {
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-slate-50/80 hover:bg-slate-50/80">
-                      <TableHead>Player</TableHead>
-                      <TableHead>App</TableHead>
-                      <TableHead className="text-right">Coins added</TableHead>
-                      <TableHead className="text-right">Won</TableHead>
-                      <TableHead className="text-right">House profit</TableHead>
-                      <TableHead className="text-right">Total bets</TableHead>
-                      <TableHead className="text-right">Player net</TableHead>
-                      <TableHead className="text-right">Balance</TableHead>
+                      <TableHead>প্লেয়ার</TableHead>
+                      <TableHead>অ্যাপ</TableHead>
+                      <TableHead className="text-right">যোগ হওয়া কয়েন</TableHead>
+                      <TableHead className="text-right">জিতেছে</TableHead>
+                      <TableHead className="text-right">কোম্পানির লাভ</TableHead>
+                      <TableHead className="text-right">মোট বেট</TableHead>
+                      <TableHead className="text-right">প্লেয়ারের নিট</TableHead>
+                      <TableHead className="text-right">ব্যালান্স</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1103,8 +1103,8 @@ export function AnalyticsAdminPanel() {
                           className="py-10 text-center text-sm text-slate-500"
                         >
                           {debounced || appId !== "all"
-                            ? "No players match these filters in this period."
-                            : "No players placed bets in this period."}
+                            ? "এই সময়ে এই ফিল্টারে কোনো প্লেয়ার নেই।"
+                            : "এই সময়ে কোনো প্লেয়ার বেট করেনি।"}
                         </TableCell>
                       </TableRow>
                     ) : null}
@@ -1139,7 +1139,7 @@ export function AnalyticsAdminPanel() {
                       setPage((current) => Math.max(1, current - 1))
                     }
                   >
-                    Previous
+                    আগের
                   </Button>
                   <Button
                     variant="outline"
@@ -1149,7 +1149,7 @@ export function AnalyticsAdminPanel() {
                       setPage((current) => Math.min(totalPages, current + 1))
                     }
                   >
-                    Next
+                    পরের
                   </Button>
                 </div>
               </div>
@@ -1167,12 +1167,12 @@ export function AnalyticsAdminPanel() {
         <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
           <SheetHeader>
             <SheetTitle>
-              {userDetail.data?.user.display_name ?? "Player details"}
+              {userDetail.data?.user.display_name ?? "প্লেয়ারের বিস্তারিত"}
             </SheetTitle>
             <SheetDescription>
               {userDetail.data
                 ? `${userDetail.data.user.email} · ${userDetail.data.user.app_name}`
-                : "Loading this player’s betting history…"}
+                : "প্লেয়ারের বেটের ইতিহাস লোড হচ্ছে…"}
             </SheetDescription>
           </SheetHeader>
 
@@ -1184,7 +1184,7 @@ export function AnalyticsAdminPanel() {
                 message={
                   userDetail.error instanceof Error
                     ? userDetail.error.message
-                    : "We couldn’t load this player’s details. Please try again."
+                    : "এই প্লেয়ারের তথ্য লোড হয়নি। আবার চেষ্টা করুন।"
                 }
                 onRetry={() => userDetail.refetch()}
               />
@@ -1199,7 +1199,7 @@ export function AnalyticsAdminPanel() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3">
                   <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">
-                    Balance
+                    ব্যালান্স
                   </p>
                   <p className="mt-1 text-lg font-semibold tabular-nums">
                     {formatInteger(userDetail.data.summary.balance)}
@@ -1207,7 +1207,7 @@ export function AnalyticsAdminPanel() {
                 </div>
                 <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3">
                   <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">
-                    House profit
+                    কোম্পানির লাভ
                   </p>
                   <p
                     className={cn(
@@ -1222,7 +1222,7 @@ export function AnalyticsAdminPanel() {
                 </div>
                 <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3">
                   <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">
-                    Coins added
+                    যোগ হওয়া কয়েন
                   </p>
                   <p className="mt-1 text-lg font-semibold tabular-nums">
                     {formatInteger(userDetail.data.summary.coins_added)}
@@ -1230,7 +1230,7 @@ export function AnalyticsAdminPanel() {
                 </div>
                 <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3">
                   <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">
-                    Won / Bet total
+                    জিতেছে / মোট বেট
                   </p>
                   <p className="mt-1 text-lg font-semibold tabular-nums">
                     {formatInteger(userDetail.data.summary.won)} /{" "}
@@ -1241,7 +1241,7 @@ export function AnalyticsAdminPanel() {
 
               <div>
                 <h3 className="mb-2 text-sm font-medium text-slate-700">
-                  Games played
+                  খেলা গেম
                 </h3>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {userDetail.data.by_game.map((game) => (
@@ -1266,7 +1266,7 @@ export function AnalyticsAdminPanel() {
                   ))}
                   {userDetail.data.by_game.length === 0 ? (
                     <p className="text-sm text-slate-500">
-                      No bets in this period.
+                      এই সময়ে কোনো বেট নেই।
                     </p>
                   ) : null}
                 </div>
@@ -1275,7 +1275,7 @@ export function AnalyticsAdminPanel() {
               <div>
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <h3 className="text-sm font-medium text-slate-700">
-                    Recent bets
+                    সাম্প্রতিক বেট
                   </h3>
                   <p className="text-xs text-slate-500">
                     {formatInteger(userDetail.data.game_records.total)} bets
@@ -1285,12 +1285,12 @@ export function AnalyticsAdminPanel() {
                   <Table>
                     <TableHeader>
                       <TableRow className="bg-slate-50/80 hover:bg-slate-50/80">
-                        <TableHead>When</TableHead>
-                        <TableHead>Game</TableHead>
-                        <TableHead>Pick</TableHead>
-                        <TableHead className="text-right">Bet</TableHead>
-                        <TableHead>Result</TableHead>
-                        <TableHead className="text-right">Payout</TableHead>
+                        <TableHead>কখন</TableHead>
+                        <TableHead>গেম</TableHead>
+                        <TableHead>বাছাই</TableHead>
+                        <TableHead className="text-right">বেট</TableHead>
+                        <TableHead>ফলাফল</TableHead>
+                        <TableHead className="text-right">পেআউট</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -1332,7 +1332,7 @@ export function AnalyticsAdminPanel() {
                             colSpan={6}
                             className="py-6 text-center text-sm text-slate-500"
                           >
-                            No bets found for this period.
+                            এই সময়ে কোনো বেট পাওয়া যায়নি।
                           </TableCell>
                         </TableRow>
                       ) : null}
@@ -1348,7 +1348,7 @@ export function AnalyticsAdminPanel() {
                       setDetailPage((current) => Math.max(1, current - 1))
                     }
                   >
-                    Previous
+                    আগের
                   </Button>
                   <Button
                     variant="outline"
@@ -1360,7 +1360,7 @@ export function AnalyticsAdminPanel() {
                     }
                     onClick={() => setDetailPage((current) => current + 1)}
                   >
-                    Next
+                    পরের
                   </Button>
                 </div>
               </div>

@@ -43,27 +43,27 @@ const navigation: Array<{
   icon: ComponentType<{ className?: string }>;
   permission: AdminPermission;
 }> = [
-  { href: "/admin", label: "Dashboard", icon: LayoutDashboard, permission: "dashboard.read" },
-  { href: "/admin/house-profit", label: "House Profit & P&L", icon: TrendingUp, permission: "dashboard.read" },
-  { href: "/admin/greedy", label: "Manage Greedy", icon: Dices, permission: "game.config.draft.create" },
+  { href: "/admin", label: "ড্যাশবোর্ড", icon: LayoutDashboard, permission: "dashboard.read" },
+  { href: "/admin/house-profit", label: "লাভ-লস নিয়ন্ত্রণ", icon: TrendingUp, permission: "dashboard.read" },
+  { href: "/admin/greedy", label: "Greedy পরিচালনা", icon: Dices, permission: "game.config.draft.create" },
   {
     href: "/admin/greedy-classic",
-    label: "Manage Monkey Wheel",
+    label: "Monkey Wheel পরিচালনা",
     icon: Gamepad2,
     permission: "game.config.draft.create",
   },
-  { href: "/admin/teen-patti", label: "Manage Teen Patti", icon: Spade, permission: "game.config.draft.create" },
-  { href: "/admin/lucky-77", label: "Manage Lucky 77", icon: ShieldCheck, permission: "game.config.draft.create" },
-  { href: "/admin/apps", label: "Platform Apps", icon: Smartphone, permission: "platform.app.read" },
-  { href: "/admin/integration", label: "Integration Docs", icon: BookOpen, permission: "dashboard.read" },
-  { href: "/admin/platform-users", label: "Platform Users", icon: Users, permission: "platform.user.read" },
+  { href: "/admin/teen-patti", label: "তিন পাত্তি পরিচালনা", icon: Spade, permission: "game.config.draft.create" },
+  { href: "/admin/lucky-77", label: "Lucky 77 পরিচালনা", icon: ShieldCheck, permission: "game.config.draft.create" },
+  { href: "/admin/apps", label: "প্ল্যাটফর্ম অ্যাপ", icon: Smartphone, permission: "platform.app.read" },
+  { href: "/admin/integration", label: "ইন্টিগ্রেশন গাইড", icon: BookOpen, permission: "dashboard.read" },
+  { href: "/admin/platform-users", label: "প্ল্যাটফর্ম ইউজার", icon: Users, permission: "platform.user.read" },
   {
     href: "/admin/balance",
-    label: "Adjust User Balance",
+    label: "ইউজারের ব্যালান্স",
     icon: CircleDollarSign,
     permission: "wallet.adjust.create",
   },
-  { href: "/admin/admins", label: "Create Admin", icon: UserCog, permission: "admin.manage" },
+  { href: "/admin/admins", label: "অ্যাডমিন ব্যবস্থাপনা", icon: UserCog, permission: "admin.manage" },
 ];
 
 function Navigation({
@@ -113,9 +113,9 @@ function Brand() {
       </span>
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold text-slate-950">
-          Game Platform
+          গেম প্ল্যাটফর্ম
         </p>
-        <p className="text-xs text-slate-500">Administration</p>
+        <p className="text-xs text-slate-500">অ্যাডমিন প্যানেল</p>
       </div>
     </div>
   );
@@ -179,7 +179,7 @@ export function AdminShell({
             onClick={logout}
             disabled={loggingOut}
           >
-            <LogOut /> {loggingOut ? "Signing out..." : "Sign out"}
+            <LogOut /> {loggingOut ? "লগআউট হচ্ছে…" : "লগআউট"}
           </Button>
         </div>
       </aside>
@@ -189,13 +189,13 @@ export function AdminShell({
             <SheetTrigger asChild>
               <Button variant="outline" size="icon" className="lg:hidden">
                 <Menu />
-                <span className="sr-only">Open navigation</span>
+                <span className="sr-only">মেনু খুলুন</span>
               </Button>
             </SheetTrigger>
             <SheetContent side="left" className="flex flex-col w-72 p-0">
               <SheetHeader className="sr-only">
-                <SheetTitle>Admin navigation</SheetTitle>
-                <SheetDescription>Open an admin page.</SheetDescription>
+                <SheetTitle>অ্যাডমিন মেনু</SheetTitle>
+                <SheetDescription>একটি পেজ বেছে নিন।</SheetDescription>
               </SheetHeader>
               <Brand />
               <Separator />
@@ -210,7 +210,7 @@ export function AdminShell({
                   onClick={logout}
                   disabled={loggingOut}
                 >
-                  <LogOut /> {loggingOut ? "Signing out..." : "Sign out"}
+                  <LogOut /> {loggingOut ? "লগআউট হচ্ছে…" : "লগআউট"}
                 </Button>
               </div>
             </SheetContent>
@@ -219,10 +219,10 @@ export function AdminShell({
             <Banknote className="hidden size-5 text-slate-400 sm:block" />
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold">
-                Operations Console
+                পরিচালনা কেন্দ্র
               </p>
               <p className="truncate text-xs text-slate-500">
-                Protected admin session
+                সুরক্ষিত অ্যাডমিন সেশন
               </p>
             </div>
           </div>
