@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Eye, EyeOff, Loader2, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 import { BrandLockup } from "@/components/admin/brand";
+import { LoginShowcase } from "@/components/admin/login-showcase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -44,12 +45,12 @@ export default function AdminLoginPage() {
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(440px,560px)]">
-      <aside className="hidden flex-col bg-navy p-12 text-white lg:flex">
+      <aside className="hidden flex-col overflow-hidden bg-navy bg-[radial-gradient(ellipse_at_60%_55%,rgba(95,211,166,0.10),transparent_60%)] p-12 text-white lg:flex">
         <BrandLockup size="lg" />
-        <div className="my-auto max-w-lg py-10">
-          <h2 className="text-[32px] font-bold leading-tight">অ্যাডমিন কন্ট্রোল প্যানেল</h2>
-          <p className="mt-3 text-white/70">গেম, প্লেয়ার, ব্যালান্স আর লাভ-লসের নিয়ম — এক জায়গা থেকে দেখুন ও নিয়ন্ত্রণ করুন।</p>
-          <ConsolePreview />
+        <div className="mx-auto my-auto w-full max-w-[640px] py-12">
+          <h2 className="text-[34px] font-bold leading-tight">পুরো গেম, আপনার নিয়ন্ত্রণে।</h2>
+          <p className="mt-3 max-w-lg text-[17px] text-white/70">গেম চালু-বন্ধ, প্লেয়ারের ব্যালান্স আর লাভ-লসের নিয়ম — সব এক প্যানেল থেকে।</p>
+          <div className="mt-14"><LoginShowcase /></div>
         </div>
         <p className="flex items-center gap-2 text-sm text-white/50"><ShieldCheck className="size-4" /> শুধু অনুমোদিত অ্যাডমিনদের জন্য। প্রতিটি কাজের রেকর্ড রাখা হয়।</p>
       </aside>
@@ -109,56 +110,6 @@ export default function AdminLoginPage() {
           <p className="mt-6 text-sm text-muted">পাসওয়ার্ড ভুলে গেলে সুপার অ্যাডমিনকে বলুন, তিনি নতুন পাসওয়ার্ড দিতে পারবেন।</p>
         </div>
       </main>
-    </div>
-  );
-}
-
-/** A quiet, decorative sketch of the console itself: sidebar, three totals, a trend and a game switch. */
-function ConsolePreview() {
-  const tiles = [
-    { label: "মোট বেট", bar: "w-16 bg-white/70" },
-    { label: "প্লেয়ারকে ফেরত", bar: "w-12 bg-white/45" },
-    { label: "কোম্পানির লাভ", bar: "w-14 bg-[#5fd3a6]" },
-  ];
-  return (
-    <div aria-hidden className="mt-10 overflow-hidden rounded-2xl bg-white/[0.05] ring-1 ring-white/10">
-      <div className="flex items-center gap-1.5 border-b border-white/10 px-4 py-2.5">
-        <span className="size-2.5 rounded-full bg-white/20" />
-        <span className="size-2.5 rounded-full bg-white/20" />
-        <span className="size-2.5 rounded-full bg-white/20" />
-      </div>
-      <div className="flex">
-        <div className="w-24 shrink-0 space-y-2.5 border-r border-white/10 p-3">
-          <span className="block h-2 rounded-full bg-coin/80" />
-          {[...Array(5)].map((_, index) => <span key={index} className="block h-2 rounded-full bg-white/15" />)}
-        </div>
-        <div className="min-w-0 flex-1 space-y-3 p-4">
-          <div className="grid grid-cols-3 gap-2.5">
-            {tiles.map((tile) => (
-              <div key={tile.label} className="rounded-lg bg-white/[0.06] p-2.5">
-                <p className="truncate text-[11px] text-white/60">{tile.label}</p>
-                <span className={`mt-2 block h-2.5 rounded-full ${tile.bar}`} />
-              </div>
-            ))}
-          </div>
-          <div className="rounded-lg bg-white/[0.06] p-3">
-            <svg viewBox="0 0 240 70" className="h-20 w-full" preserveAspectRatio="none">
-              <defs>
-                <linearGradient id="login-trend" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0" stopColor="#5fd3a6" stopOpacity="0.35" />
-                  <stop offset="1" stopColor="#5fd3a6" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              <path d="M0 58 L30 50 L60 54 L90 40 L120 44 L150 30 L180 34 L210 18 L240 12 L240 70 L0 70 Z" fill="url(#login-trend)" />
-              <path d="M0 58 L30 50 L60 54 L90 40 L120 44 L150 30 L180 34 L210 18 L240 12" fill="none" stroke="#5fd3a6" strokeWidth="2" vectorEffect="non-scaling-stroke" />
-            </svg>
-          </div>
-          <div className="flex items-center justify-between rounded-lg bg-white/[0.06] px-3 py-2.5">
-            <span className="text-[12px] text-white/70">গেম চালু</span>
-            <span className="flex h-4 w-7 items-center justify-end rounded-full bg-[#5fd3a6] px-0.5"><span className="size-3 rounded-full bg-white" /></span>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }
