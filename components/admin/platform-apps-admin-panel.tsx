@@ -5,23 +5,17 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BookOpen,
-  Check,
-  ExternalLink,
+  KeyRound,
   Loader2,
   Pencil,
   Play,
   Plus,
-  RefreshCw,
-  Smartphone,
   Trash2,
   Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAdminIdentity } from "@/components/admin/admin-gate";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -39,18 +33,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { adminClient } from "@/lib/admin-client";
 import { notifyAdminError } from "@/lib/admin-error-notify";
 import { hasAdminPermission } from "@/lib/admin-permissions";
 import type { PlatformAppRecord } from "@/types/admin";
+import { AdminErrorAlert, ConfirmDialog } from "@/components/admin/admin-ui";
+import { EmptyState, PageHeader, ResponsiveTable, Section, SkeletonBlock, StatCard } from "@/components/admin/ui";
+import { formatCount } from "@/lib/admin-format";
+import { cn } from "@/lib/utils";
 import { IntegrationGuideModal } from "./integration-guide-modal";
 import { WalletDiagnosticsModal } from "./wallet-diagnostics-modal";
 
@@ -242,207 +232,103 @@ export function PlatformAppsAdminPanel() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-sm font-medium text-slate-500">হোস্ট অ্যাপ সংযোগ</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight">প্ল্যাটফর্ম অ্যাপ ও ইন্টিগ্রেশন</h1>
-          <p className="mt-2 max-w-2xl text-sm text-slate-500">
-            বাইরের হোস্ট অ্যাপ যুক্ত করুন, স্বয়ংক্রিয় কয়েন সিঙ্ক (সিমলেস ওয়ালেট) চালু করুন, গেম খোলার টোকেন তৈরি করুন আর সংযোগ টেস্ট করুন।
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link href="/admin/integration">
-            <Button variant="outline">
-              <BookOpen className="mr-1.5 size-4 text-slate-500" />
-              ইন্টিগ্রেশন গাইড
-            </Button>
-          </Link>
-          {canManage && (
-            <Button onClick={openCreate} className="bg-indigo-600 hover:bg-indigo-700">
-              <Plus className="mr-1.5 size-4" />
-              নতুন অ্যাপ যোগ করুন
-            </Button>
-          )}
-        </div>
+      <PageHeader
+        title="প্ল্যাটফর্ম অ্যাপ"
+        description="যে হোস্ট অ্যাপগুলোর ভেতরে গেম খেলা হয়: তাদের যুক্ত করুন, কয়েন কোথায় থাকবে ঠিক করুন আর সংযোগ টেস্ট করুন।"
+        actions={
+          <>
+            <Link href="/admin/integration" className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-white px-4">
+              <BookOpen className="size-4" /> ইন্টিগ্রেশন গাইড
+            </Link>
+            {canManage && (
+              <button type="button" onClick={openCreate} className="inline-flex h-10 items-center gap-2 rounded-xl bg-navy px-4 font-medium text-white">
+                <Plus className="size-4" /> নতুন অ্যাপ
+              </button>
+            )}
+          </>
+        }
+      />
+
+      {!canManage && <p className="rounded-xl bg-paper p-3 text-sm">শুধু সুপার অ্যাডমিন অ্যাপ যোগ, বদল বা মুছতে পারেন। আপনি টেস্ট আর গেম খুলে দেখতে পারবেন।</p>}
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <StatCard label="যুক্ত অ্যাপ" value={apps.data ? formatCount(apps.data.length) : "…"} />
+        <StatCard label="সক্রিয় অ্যাপ" value={apps.isLoading ? "…" : formatCount(activeCount)} hint="এগুলোর প্লেয়াররা এখন খেলতে পারছে" />
       </div>
 
-      {!canManage && (
-        <Alert variant="warning">
-          <AlertTitle>শুধু দেখার অনুমতি</AlertTitle>
-          <AlertDescription>
-            শুধু সুপার অ্যাডমিন অ্যাপ তৈরি, সম্পাদনা বা মুছতে পারেন।
-          </AlertDescription>
-        </Alert>
-      )}
-
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>নিবন্ধিত অ্যাপ</CardDescription>
-            <CardTitle className="text-3xl">{apps.data?.length ?? "—"}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>সক্রিয় অ্যাপ</CardDescription>
-            <CardTitle className="text-3xl">{apps.isLoading ? "—" : activeCount}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>আপনার ভূমিকা</CardDescription>
-            <CardTitle className="text-lg capitalize">
-              {identity.role.replaceAll("_", " ")}
-            </CardTitle>
-          </CardHeader>
-        </Card>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>যুক্ত অ্যাপসমূহ</CardTitle>
-          <CardDescription>
-            প্রতিটি অ্যাপ নিজস্ব লোকাল ওয়ালেট অথবা রিয়েল-টাইম সিমলেস ওয়ালেট ব্যবহার করতে পারে।
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {apps.isLoading ? (
-            <div className="grid min-h-40 place-items-center">
-              <Loader2 className="animate-spin text-slate-400" />
-            </div>
-          ) : apps.data?.length ? (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>অ্যাপের নাম</TableHead>
-                  <TableHead>অ্যাপ কী / প্যাকেজ</TableHead>
-                  <TableHead>ওয়ালেট মোড</TableHead>
-                  <TableHead>সাইনিং সিক্রেট</TableHead>
-                  <TableHead>অবস্থা</TableHead>
-                  <TableHead className="text-right">টুলস</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {apps.data.map((app) => (
-                  <TableRow key={app.id}>
-                    <TableCell className="font-medium">
-                      <div className="flex items-center gap-2">
-                        <Smartphone className="size-4 text-slate-400" />
-                        <div>
-                          <div>{app.app_name}</div>
-                          {app.wallet_base_url && (
-                            <div className="text-[11px] font-mono text-slate-400 truncate max-w-[200px]">
-                              {app.wallet_base_url}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="font-mono text-xs font-semibold text-slate-800">
-                        {app.app_key || "—"}
-                      </div>
-                      <div className="font-mono text-[11px] text-slate-400">
-                        {app.package_name}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      {app.wallet_mode === "seamless" ? (
-                        <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 font-semibold">
-                          <Zap className="size-3 mr-1 text-emerald-600 inline" /> সিমলেস
-                        </Badge>
-                      ) : (
-                        <Badge variant="secondary" className="font-semibold">
-                          লোকাল ওয়ালেট
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="font-mono text-xs">
-                      {app.signing_secret_preview}
-                      {app.has_rotated_signing_secret ? " · বদলানো হয়েছে" : ""}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={app.status === "active" ? "success" : "secondary"}>
-                        {app.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-1.5 flex-wrap">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          title="ইন্টিগ্রেশন কোড দেখুন"
-                          onClick={() => setGuideApp(app)}
-                        >
-                          <BookOpen className="size-3.5 mr-1" />
-                          গাইড
-                        </Button>
-
-                        {app.wallet_mode === "seamless" && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="border-amber-200 text-amber-800 hover:bg-amber-50"
-                            title="লাইভ সংযোগ টেস্ট চালান"
-                            onClick={() => setDiagnosticsApp(app)}
-                          >
-                            <Zap className="size-3.5 mr-1 text-amber-500" />
-                            টেস্ট
-                          </Button>
-                        )}
-
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="border-indigo-200 text-indigo-700 hover:bg-indigo-50"
-                          title="নির্দিষ্ট ইউজার হিসেবে গেম খুলুন"
-                          onClick={() => setLaunchApp(app)}
-                        >
-                          <Play className="size-3.5 mr-1 text-indigo-600" />
-                          গেম খুলুন
-                        </Button>
-
-                        {canManage && (
-                          <>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => openEdit(app)}
-                            >
-                              <Pencil className="size-3.5" />
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => setDeleteTarget(app)}
-                            >
-                              <Trash2 className="size-3.5 text-red-500" />
-                            </Button>
-                          </>
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          ) : (
-            <div className="rounded-lg border border-dashed border-slate-300 p-10 text-center">
-              <Smartphone className="mx-auto size-8 text-slate-400" />
-              <p className="mt-3 text-sm font-medium">এখনো কোনো অ্যাপ যুক্ত হয়নি</p>
-              <p className="mt-1 text-xs text-slate-500">
-                প্রথম মোবাইল বা ওয়েব অ্যাপ যুক্ত করুন, তাহলে সাইনিং সিক্রেট তৈরি হবে।
-              </p>
-              {canManage && (
-                <Button className="mt-4 bg-indigo-600 hover:bg-indigo-700" onClick={openCreate}>
-                  <Plus className="mr-1.5 size-4" />
-                  নতুন অ্যাপ যোগ করুন
-                </Button>
-              )}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <Section
+        title="যুক্ত অ্যাপসমূহ"
+        description={<>“লোকাল ওয়ালেট” মানে কয়েন এই গেম প্ল্যাটফর্মে থাকে। “সিমলেস” মানে কয়েন হোস্ট অ্যাপে থাকে, প্রতিটি বেটে সেখান থেকে কাটা ও যোগ হয়।</>}
+      >
+        {apps.isError && <AdminErrorAlert error={apps.error} onRetry={() => void apps.refetch()} compact />}
+        {apps.isLoading ? (
+          <SkeletonBlock className="h-40 w-full" />
+        ) : (
+          <ResponsiveTable
+            rows={apps.data ?? []}
+            rowKey={(app) => app.id}
+            empty={
+              <EmptyState
+                title="এখনো কোনো অ্যাপ যুক্ত হয়নি"
+                description="প্রথম হোস্ট অ্যাপ যুক্ত করুন; তার জন্য একটি গোপন সাইনিং সিক্রেট তৈরি হবে।"
+                action={canManage ? <button type="button" onClick={openCreate} className="h-10 rounded-xl bg-navy px-4 font-medium text-white">নতুন অ্যাপ</button> : undefined}
+              />
+            }
+            columns={[
+              {
+                key: "name",
+                header: "অ্যাপ",
+                primary: true,
+                cell: (app) => (
+                  <span className="block min-w-0">
+                    <span className="block truncate font-medium">{app.app_name}</span>
+                    <span className="block truncate font-mono text-xs text-muted">{app.package_name}</span>
+                  </span>
+                ),
+              },
+              {
+                key: "wallet",
+                header: "কয়েন কোথায়",
+                cell: (app) =>
+                  app.wallet_mode === "seamless" ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-coin-soft px-2 py-0.5 text-sm text-coin"><Zap className="size-3.5" /> হোস্ট অ্যাপে (সিমলেস)</span>
+                  ) : (
+                    <span className="rounded-full bg-paper px-2 py-0.5 text-sm">এখানে (লোকাল)</span>
+                  ),
+              },
+              { key: "secret", header: "সাইনিং সিক্রেট", hideOnMobile: true, cell: (app) => <span className="font-mono text-xs">{app.signing_secret_preview}{app.has_rotated_signing_secret ? " · বদলানো হয়েছে" : ""}</span> },
+              { key: "status", header: "অবস্থা", cell: (app) => <span className={cn("rounded-full px-2 py-0.5 text-sm", app.status === "active" ? "bg-ledger-soft text-ledger" : "bg-paper text-muted")}>{app.status === "active" ? "সক্রিয়" : "নিষ্ক্রিয়"}</span> },
+              {
+                key: "tools",
+                header: "কাজ",
+                align: "right",
+                cell: (app) => (
+                  <span className="flex flex-wrap justify-end gap-1.5">
+                    <button type="button" onClick={() => setGuideApp(app)} className="inline-flex h-8 items-center gap-1 rounded-lg border border-line px-2.5 text-sm"><BookOpen className="size-3.5" /> কোড</button>
+                    {app.wallet_mode === "seamless" && (
+                      <button type="button" onClick={() => setDiagnosticsApp(app)} className="inline-flex h-8 items-center gap-1 rounded-lg border border-line px-2.5 text-sm" title="হোস্ট ওয়ালেটের সাথে সংযোগ পরীক্ষা"><Zap className="size-3.5" /> সংযোগ টেস্ট</button>
+                    )}
+                    <button type="button" onClick={() => setLaunchApp(app)} className="inline-flex h-8 items-center gap-1 rounded-lg border border-line px-2.5 text-sm"><Play className="size-3.5" /> গেম খুলুন</button>
+                    {canManage && (
+                      <>
+                        <ConfirmDialog
+                          trigger={<button type="button" className="inline-flex h-8 items-center gap-1 rounded-lg border border-line px-2.5 text-sm"><KeyRound className="size-3.5" /> সিক্রেট বদলান</button>}
+                          title={`${app.app_name}-এর সাইনিং সিক্রেট বদলাবেন?`}
+                          description="নতুন সিক্রেট একবারই দেখানো হবে — সেটা হোস্ট অ্যাপের সার্ভারে বসাতে হবে। কিছু সময় পুরোনো সিক্রেটও চলবে, যাতে অ্যাপ বন্ধ না হয়।"
+                          confirmLabel="হ্যাঁ, বদলান"
+                          onConfirm={() => rotateSecret.mutateAsync(app).then(() => undefined).catch(() => undefined)}
+                        />
+                        <button type="button" onClick={() => openEdit(app)} aria-label={`${app.app_name} বদলান`} className="grid size-8 place-items-center rounded-lg border border-line"><Pencil className="size-3.5" /></button>
+                        <button type="button" onClick={() => setDeleteTarget(app)} aria-label={`${app.app_name} মুছুন`} className="grid size-8 place-items-center rounded-lg border border-line text-loss"><Trash2 className="size-3.5" /></button>
+                      </>
+                    )}
+                  </span>
+                ),
+              },
+            ]}
+          />
+        )}
+      </Section>
 
       {/* Create / Edit Dialog */}
       <Dialog

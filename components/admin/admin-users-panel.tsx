@@ -2,13 +2,10 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AppWindow, KeyRound, Loader2, Plus, RefreshCw, Shield, UserCog } from "lucide-react";
+import { KeyRound, Loader2, Plus, Shield } from "lucide-react";
 import { toast } from "sonner";
 import { useAdminIdentity } from "@/components/admin/admin-gate";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -26,15 +23,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { adminClient } from "@/lib/admin-client";
+import { AdminErrorAlert } from "@/components/admin/admin-ui";
+import { EmptyState, PageHeader, ResponsiveTable, Section, SkeletonBlock, StatCard } from "@/components/admin/ui";
+import { formatCount, formatRelative } from "@/lib/admin-format";
+import { cn } from "@/lib/utils";
 import { notifyAdminError } from "@/lib/admin-error-notify";
 import { hasAdminPermission, roleLabel } from "@/lib/admin-permissions";
 import type { AdminRole, AdminUserRecord } from "@/types/admin";
@@ -170,161 +163,87 @@ export function AdminUsersPanel() {
   }
 
   if (!canManage) {
-    return (
-      <Alert variant="warning">
-        <AlertTitle>অনুমতি নেই</AlertTitle>
-        <AlertDescription>আপনার অ্যাডমিন অ্যাকাউন্ট ব্যবস্থাপনার অনুমতি নেই।</AlertDescription>
-      </Alert>
-    );
+    return <EmptyState title="এই পেজ আপনার জন্য নয়" description="অ্যাডমিন অ্যাকাউন্ট পরিচালনা করতে পারেন শুধু সুপার অ্যাডমিন।" />;
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-sm font-medium text-slate-500">অ্যাকাউন্ট ব্যবস্থাপনা</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight">অ্যাডমিন ব্যবস্থাপনা</h1>
-          <p className="mt-2 max-w-2xl text-sm text-slate-500">
-            প্ল্যাটফর্ম অ্যাপের জন্য অ্যাডমিন অ্যাকাউন্ট তৈরি ও পরিচালনা করুন।
-          </p>
-        </div>
-        <Button onClick={openCreate}>
-          <Plus />
-          নতুন অ্যাডমিন
-        </Button>
+      <PageHeader
+        title="অ্যাডমিন ব্যবস্থাপনা"
+        description="কারা অ্যাডমিন প্যানেলে ঢুকতে পারবে, তাদের অ্যাকাউন্ট তৈরি, বন্ধ বা পাসওয়ার্ড রিসেট করুন।"
+        actions={
+          <button type="button" onClick={openCreate} className="inline-flex h-10 items-center gap-2 rounded-xl bg-navy px-4 font-medium text-white">
+            <Plus className="size-4" /> নতুন অ্যাডমিন
+          </button>
+        }
+      />
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <StatCard label="মোট অ্যাকাউন্ট" value={formatCount(visibleAdmins.length)} hint="আপনি যাদের পরিচালনা করতে পারেন" />
+        <StatCard label="সক্রিয়" value={formatCount(visibleAdmins.filter((item) => item.status === "active").length)} hint="এখন লগইন করতে পারেন" />
+        <StatCard label="প্ল্যাটফর্ম অ্যাপ" value={formatCount((platformApps.data || []).length)} hint="যে অ্যাপগুলোতে অ্যাডমিন যুক্ত করা যায়" />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>মোট অ্যাকাউন্ট</CardDescription>
-            <CardTitle className="text-3xl">{visibleAdmins.length}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>সক্রিয় অ্যাডমিন</CardDescription>
-            <CardTitle className="text-3xl">
-              {visibleAdmins.filter((item) => item.status === "active").length}
-            </CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>প্ল্যাটফর্ম অ্যাপ</CardDescription>
-            <CardTitle className="text-3xl">{(platformApps.data || []).length}</CardTitle>
-          </CardHeader>
-        </Card>
-      </div>
-
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-4">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <UserCog className="size-5" />
-              অ্যাডমিন অ্যাকাউন্ট
-            </CardTitle>
-            <CardDescription>
-              প্যানেলে ঢোকার অনুমতিপ্রাপ্ত অ্যাডমিনরা।
-            </CardDescription>
-          </div>
-          <Button variant="outline" size="sm" onClick={() => refresh()} disabled={admins.isFetching}>
-            {admins.isFetching ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-            Refresh
-          </Button>
-        </CardHeader>
-        <CardContent>
-          {admins.isLoading ? (
-            <div className="flex items-center gap-2 text-sm text-slate-500">
-              <Loader2 className="size-4 animate-spin" />
-              অ্যাডমিনদের তালিকা লোড হচ্ছে…
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>অ্যাডমিন</TableHead>
-                  <TableHead>নির্ধারিত অ্যাপ</TableHead>
-                  <TableHead>অবস্থা</TableHead>
-                  <TableHead className="text-right">কাজ</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {visibleAdmins.map((record) => (
-                  <TableRow key={record.id}>
-                    <TableCell>
-                      <div>
-                        <p className="font-medium">{record.display_name}</p>
-                        <p className="text-xs text-slate-500">{record.email}</p>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      {record.platform_app ? (
-                        <div>
-                          <Badge variant="secondary" className="font-medium">
-                            <AppWindow className="mr-1 size-3" />
-                            {record.platform_app.app_name}
-                          </Badge>
-                          <p className="mt-0.5 text-xs text-slate-500">{record.platform_app.package_name}</p>
-                        </div>
-                      ) : (
-                        <Badge variant="outline" className="text-slate-400 capitalize">
-                          {roleLabel(record.role)}
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={
-                          record.status === "active"
-                            ? "success"
-                            : record.status === "locked"
-                              ? "warning"
-                              : "secondary"
-                        }
-                        className="capitalize"
-                      >
-                        {record.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={record.id === identity.id || updateStatus.isPending}
-                          onClick={() =>
-                            updateStatus.mutate({
-                              record,
-                              status: record.status === "active" ? "disabled" : "active",
-                            })
-                          }
-                        >
-                          {record.status === "active" ? "নিষ্ক্রিয় করুন" : "সক্রিয় করুন"}
-                        </Button>
-                        <Button variant="outline" size="sm" onClick={() => setResetTarget(record)}>
-                          <KeyRound className="size-4" />
-                          পাসওয়ার্ড রিসেট
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={revokeSessions.isPending}
-                          onClick={() => revokeSessions.mutate(record)}
-                        >
-                          <Shield className="size-4" />
-                          সব সেশন বন্ধ করুন
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
-
+      <Section title="অ্যাডমিন অ্যাকাউন্ট" description="নিজের অ্যাকাউন্ট এখান থেকে বন্ধ করা যায় না।">
+        {admins.isError && <AdminErrorAlert error={admins.error} onRetry={() => void admins.refetch()} compact />}
+        {admins.isLoading ? (
+          <SkeletonBlock className="h-40 w-full" />
+        ) : (
+          <ResponsiveTable
+            rows={visibleAdmins}
+            rowKey={(record) => record.id}
+            empty={<EmptyState title="কোনো অ্যাডমিন নেই" description="“নতুন অ্যাডমিন” চেপে প্রথম অ্যাকাউন্ট তৈরি করুন।" />}
+            columns={[
+              {
+                key: "admin",
+                header: "অ্যাডমিন",
+                primary: true,
+                cell: (record) => (
+                  <span className="block min-w-0">
+                    <span className="block truncate font-medium">{record.display_name}{record.id === identity.id && <span className="ml-1 text-sm font-normal text-muted">(আপনি)</span>}</span>
+                    <span className="block truncate text-xs text-muted">{record.email}</span>
+                  </span>
+                ),
+              },
+              { key: "role", header: "ভূমিকা", cell: (record) => roleLabel(record.role) },
+              { key: "app", header: "অ্যাপ", cell: (record) => record.platform_app?.app_name ?? "—" },
+              {
+                key: "status",
+                header: "অবস্থা",
+                cell: (record) => (
+                  <span className={cn("rounded-full px-2 py-0.5 text-sm", record.status === "active" ? "bg-ledger-soft text-ledger" : record.status === "locked" ? "bg-coin-soft text-coin" : "bg-paper text-muted")}>
+                    {record.status === "active" ? "সক্রিয়" : record.status === "locked" ? "লক" : "নিষ্ক্রিয়"}
+                  </span>
+                ),
+              },
+              { key: "last", header: "শেষ লগইন", hideOnMobile: true, cell: (record) => <span className="text-sm text-muted">{record.last_login_at ? formatRelative(record.last_login_at) : "কখনো না"}</span> },
+              {
+                key: "actions",
+                header: "কাজ",
+                align: "right",
+                cell: (record) => (
+                  <span className="flex flex-wrap justify-end gap-2">
+                    <button
+                      type="button"
+                      disabled={record.id === identity.id || updateStatus.isPending}
+                      onClick={() => updateStatus.mutate({ record, status: record.status === "active" ? "disabled" : "active" })}
+                      className="h-8 rounded-lg border border-line px-2.5 text-sm disabled:opacity-40"
+                    >
+                      {record.status === "active" ? "বন্ধ করুন" : "চালু করুন"}
+                    </button>
+                    <button type="button" onClick={() => setResetTarget(record)} className="inline-flex h-8 items-center gap-1 rounded-lg border border-line px-2.5 text-sm">
+                      <KeyRound className="size-3.5" /> পাসওয়ার্ড
+                    </button>
+                    <button type="button" disabled={revokeSessions.isPending} onClick={() => revokeSessions.mutate(record)} className="inline-flex h-8 items-center gap-1 rounded-lg border border-line px-2.5 text-sm" title="সব ডিভাইস থেকে লগআউট করিয়ে দিন">
+                      <Shield className="size-3.5" /> লগআউট করান
+                    </button>
+                  </span>
+                ),
+              },
+            ]}
+          />
+        )}
+      </Section>
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>
           <DialogHeader>

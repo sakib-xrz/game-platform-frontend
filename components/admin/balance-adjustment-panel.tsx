@@ -1,48 +1,234 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, CircleDollarSign, Loader2, Search, UserRound, WalletCards } from "lucide-react";
+import { ArrowRight, CheckCircle2, Loader2, Minus, Plus, Search, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useAdminIdentity } from "@/components/admin/admin-gate";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { AdminErrorAlert } from "@/components/admin/admin-ui";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { EmptyState, PageHeader, ResponsiveTable, Section } from "@/components/admin/ui";
 import { adminClient } from "@/lib/admin-client";
 import { notifyAdminError } from "@/lib/admin-error-notify";
-import { hasAdminPermission } from "@/lib/admin-permissions";
+import { formatCoins, formatRelative } from "@/lib/admin-format";
+import { hasAdminPermission, isApprovalExempt } from "@/lib/admin-permissions";
+import { cn } from "@/lib/utils";
 import type { AdminApproval, AdminWalletSearchItem, WalletAdjustmentInput } from "@/types/admin";
 
-function approvalPayload(approval: AdminApproval): WalletAdjustmentInput | null {
+const approvalPayload = (approval: AdminApproval): WalletAdjustmentInput | null => {
   const payload = approval.payload as Partial<WalletAdjustmentInput>;
   if (!payload.user_id || !payload.direction || !payload.amount || !payload.reason || !payload.ticket_reference) return null;
   return { user_id: payload.user_id, direction: payload.direction, amount: payload.amount, reason: payload.reason, ticket_reference: payload.ticket_reference, approval_id: approval.id };
-}
+};
 
 export function BalanceAdjustmentPanel() {
   const identity = useAdminIdentity();
   const queryClient = useQueryClient();
-  const [search, setSearch] = useState(""); const [debounced, setDebounced] = useState(""); const [selected, setSelected] = useState<AdminWalletSearchItem | null>(null);
   const canAdjust = hasAdminPermission(identity.role, "wallet.adjust.create");
-  useEffect(() => { const timer = window.setTimeout(() => setDebounced(search.trim()), 300); return () => window.clearTimeout(timer); }, [search]);
-  const wallets = useQuery({ queryKey: ["admin", "wallets", debounced], queryFn: () => adminClient.wallets(`?page=1&limit=20&search=${encodeURIComponent(debounced)}`) });
-  const approvals = useQuery({ queryKey: ["admin", "approvals", "wallet"], queryFn: () => adminClient.approvalsPaged("?page=1&limit=100"), refetchInterval: 8000 });
-  const walletApprovals = useMemo(() => (approvals.data?.data || []).filter((item) => item.action_type === "wallet.adjust"), [approvals.data]);
-  async function refresh() { await Promise.all([queryClient.invalidateQueries({ queryKey: ["admin", "wallets"] }), queryClient.invalidateQueries({ queryKey: ["admin", "approvals"] })]); }
-  const adjust = useMutation({ mutationFn: adminClient.adjustWallet, onSuccess: async (result) => { if (result.status === "pending_approval") toast.success("ব্যালান্স পরিবর্তনের অনুরোধ অনুমোদনের জন্য পাঠানো হয়েছে"); else { toast.success("ইউজারের ব্যালান্স আপডেট হয়েছে"); if (result.wallet && selected) setSelected({ ...selected, balance: result.wallet.balance, version: result.wallet.version }); } await refresh(); }, onError: (reason) => notifyAdminError(reason) });
-  const decide = useMutation({ mutationFn: ({ approval, decision }: { approval: AdminApproval; decision: "approve" | "reject" }) => decision === "approve" ? adminClient.approve(approval.id, "ব্যালান্স পেজ থেকে অনুমোদিত") : adminClient.reject(approval.id, "ব্যালান্স পেজ থেকে বাতিল"), onSuccess: async (_data, variables) => { toast.success(`${variables.decision === "approve" ? "অনুমোদন দেওয়া হয়েছে" : "অনুরোধ বাতিল হয়েছে"}`); await refresh(); }, onError: (reason) => notifyAdminError(reason) });
-  function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); if (!selected) return; const data = new FormData(event.currentTarget); adjust.mutate({ user_id: selected.user_id, direction: String(data.get("direction")) as "credit" | "debit", amount: String(data.get("amount")), ticket_reference: String(data.get("ticket_reference")), reason: String(data.get("reason")) }); }
+  const canSeeApprovals = hasAdminPermission(identity.role, "approval.read");
+  const instant = isApprovalExempt(identity.role);
 
-  return <div className="space-y-6"><div><p className="text-sm font-medium text-slate-500">ওয়ালেট ব্যবস্থাপনা</p><h1 className="mt-1 text-3xl font-bold tracking-tight">ইউজারের ব্যালান্স পরিবর্তন</h1><p className="mt-2 max-w-2xl text-sm text-slate-500">প্লেয়ারের ওয়ালেট খুঁজুন, বর্তমান ব্যালান্স দেখুন, তারপর কারণসহ কয়েন যোগ বা কাটুন। প্রতিটি পরিবর্তনের রেকর্ড থাকে।</p></div>
-    {!canAdjust && <Alert variant="warning"><AlertTitle>শুধু দেখার অনুমতি</AlertTitle><AlertDescription>আপনার ভূমিকায় ব্যালান্স পরিবর্তন করা যায় না।</AlertDescription></Alert>}
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(380px,.85fr)]"><Card><CardHeader><CardTitle>ইউজার খুঁজুন</CardTitle><CardDescription>প্রতিটি ওয়ালেটের প্ল্যাটফর্ম ইউজার আইডি দিয়ে খোঁজা হয়।</CardDescription></CardHeader><CardContent className="space-y-4"><div className="relative"><Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" /><Input className="pl-9" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ইউজার আইডি দিয়ে খুঁজুন…" /></div>{wallets.isLoading ? <div className="grid min-h-40 place-items-center"><Loader2 className="animate-spin text-slate-400" /></div> : wallets.data?.data.length ? <Table><TableHeader><TableRow><TableHead>ইউজার আইডি</TableHead><TableHead>ব্যালান্স</TableHead><TableHead>আপডেট</TableHead><TableHead /></TableRow></TableHeader><TableBody>{wallets.data.data.map((wallet) => <TableRow key={wallet.id} className={selected?.id === wallet.id ? "bg-slate-100" : ""}><TableCell className="font-medium">{wallet.user_id}</TableCell><TableCell>{wallet.balance} {wallet.currency.code}</TableCell><TableCell className="text-slate-500">{new Date(wallet.updated_at).toLocaleString()}</TableCell><TableCell className="text-right"><Button size="sm" variant={selected?.id === wallet.id ? "default" : "outline"} onClick={() => setSelected(wallet)}>{selected?.id === wallet.id ? <Check /> : <UserRound />} Select</Button></TableCell></TableRow>)}</TableBody></Table> : <div className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">এই খোঁজে কোনো ওয়ালেট পাওয়া যায়নি।</div>}</CardContent></Card>
-      <Card><CardHeader><CardTitle>ব্যালান্স পরিবর্তন</CardTitle><CardDescription>{selected ? `বাছাই করা: ${selected.user_id}` : "আগে একজন ইউজারের ওয়ালেট বেছে নিন।"}</CardDescription></CardHeader><CardContent>{selected ? <form className="space-y-4" onSubmit={submit}><div className="rounded-xl bg-slate-950 p-5 text-white"><div className="flex items-center gap-2 text-sm text-slate-300"><WalletCards className="size-4" /> বর্তমান ব্যালান্স</div><p className="mt-2 text-3xl font-bold">{selected.balance} <span className="text-base text-slate-400">{selected.currency.code}</span></p><p className="mt-1 text-xs text-slate-400">Wallet version {selected.version}</p></div><div className="space-y-2"><Label>ধরন</Label><Select name="direction" defaultValue="credit"><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="credit">কয়েন যোগ করুন</SelectItem><SelectItem value="debit">কয়েন কাটুন</SelectItem></SelectContent></Select></div><div className="space-y-2"><Label htmlFor="amount">পরিমাণ</Label><Input id="amount" name="amount" inputMode="numeric" pattern="[1-9][0-9]*" required /></div><div className="space-y-2"><Label htmlFor="ticket_reference">টিকিট নম্বর</Label><Input id="ticket_reference" name="ticket_reference" minLength={3} maxLength={128} placeholder="SUPPORT-1234" required /></div><div className="space-y-2"><Label htmlFor="reason">কারণ</Label><Textarea id="reason" name="reason" minLength={3} maxLength={250} placeholder="কেন এই পরিবর্তন দরকার তা লিখুন" required /></div><Button className="w-full" size="lg" disabled={!canAdjust || adjust.isPending}>{adjust.isPending ? <Loader2 className="animate-spin" /> : <CircleDollarSign />} {adjust.isPending ? "Updating…" : "ব্যালান্স আপডেট করুন"}</Button></form> : <div className="grid min-h-80 place-items-center rounded-xl border border-dashed border-slate-300 text-center"><div><UserRound className="mx-auto size-8 text-slate-400" /><p className="mt-3 text-sm font-medium">কোনো ইউজার বাছাই হয়নি</p><p className="mt-1 text-xs text-slate-500">খোঁজার ফলাফল থেকে একটি ওয়ালেট বেছে নিন।</p></div></div>}</CardContent></Card></div>
-    <Card><CardHeader><CardTitle>ব্যালান্স পরিবর্তনের অনুমোদন</CardTitle><CardDescription>বড় পরিমাণের পরিবর্তনে আরেকজন অ্যাডমিনের অনুমোদন লাগে — তবে সুপার অ্যাডমিন যেকোনো পরিমাণ সাথে সাথে বদলাতে পারেন। অনুমোদনের পর অনুরোধকারী সেটি চালু করেন।</CardDescription></CardHeader><CardContent>{walletApprovals.length ? <Table><TableHeader><TableRow><TableHead>ইউজার</TableHead><TableHead>পরিবর্তন</TableHead><TableHead>অবস্থা</TableHead><TableHead>অনুরোধকারী</TableHead><TableHead className="text-right">কাজ</TableHead></TableRow></TableHeader><TableBody>{walletApprovals.map((approval) => { const payload = approval.payload as Partial<WalletAdjustmentInput>; const requestedByMe = approval.requested_by_admin_id === identity.id; const readyPayload = approvalPayload(approval); return <TableRow key={approval.id}><TableCell className="font-medium">{payload.user_id || "অজানা"}</TableCell><TableCell className="capitalize">{payload.direction} {payload.amount}</TableCell><TableCell><Badge variant={approval.status === "approved" ? "success" : approval.status === "pending" ? "warning" : "secondary"}>{approval.status}</Badge></TableCell><TableCell>{requestedByMe ? "আপনি" : "অন্য অ্যাডমিন"}</TableCell><TableCell><div className="flex justify-end gap-2">{approval.status === "pending" && !requestedByMe && <><Button size="sm" variant="outline" onClick={() => decide.mutate({ approval, decision: "reject" })}>বাতিল</Button><Button size="sm" onClick={() => decide.mutate({ approval, decision: "approve" })}>অনুমোদন</Button></>}{approval.status === "approved" && requestedByMe && readyPayload && <Button size="sm" disabled={adjust.isPending} onClick={() => adjust.mutate(readyPayload)}>চালু করুন</Button>}{approval.status === "pending" && requestedByMe && <span className="text-xs text-slate-500">আরেকজন অ্যাডমিনের অপেক্ষায়</span>}</div></TableCell></TableRow>; })}</TableBody></Table> : <p className="text-sm text-slate-500">কোনো অপেক্ষমাণ ব্যালান্স অনুরোধ নেই।</p>}</CardContent></Card>
-  </div>;
+  const [search, setSearch] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const [selected, setSelected] = useState<AdminWalletSearchItem | null>(null);
+  const [direction, setDirection] = useState<"credit" | "debit">("credit");
+  const [amount, setAmount] = useState("");
+  const [ticket, setTicket] = useState("");
+  const [reason, setReason] = useState("");
+  const [confirming, setConfirming] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(search.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  const wallets = useQuery({ queryKey: ["admin", "wallets", debounced], queryFn: () => adminClient.wallets(`?page=1&limit=20&search=${encodeURIComponent(debounced)}`) });
+  const approvals = useQuery({
+    queryKey: ["admin", "approvals", "wallet"],
+    queryFn: () => adminClient.approvalsPaged("?page=1&limit=100"),
+    refetchInterval: 15_000,
+    enabled: canSeeApprovals,
+    select: (result) => result.data.filter((item) => item.action_type === "wallet.adjust" && ["pending", "approved"].includes(item.status)),
+  });
+
+  const refresh = () => Promise.all([queryClient.invalidateQueries({ queryKey: ["admin", "wallets"] }), queryClient.invalidateQueries({ queryKey: ["admin", "approvals"] })]);
+
+  const adjust = useMutation({
+    mutationFn: adminClient.adjustWallet,
+    onSuccess: async (result) => {
+      if (result.status === "pending_approval") {
+        toast.success("অনুমোদনের জন্য পাঠানো হয়েছে", { description: "আরেকজন অ্যাডমিন অনুমোদন দিলে নিচে “চালু করুন” চাপুন।" });
+      } else {
+        toast.success("ব্যালান্স বদলানো হয়েছে");
+        if (result.wallet && selected) setSelected({ ...selected, balance: result.wallet.balance, version: result.wallet.version });
+      }
+      setConfirming(false);
+      setAmount("");
+      setTicket("");
+      setReason("");
+      await refresh();
+    },
+    onError: (error) => notifyAdminError(error, "ব্যালান্স বদলানো যায়নি"),
+  });
+  const decide = useMutation({
+    mutationFn: ({ id, decision }: { id: string; decision: "approve" | "reject" }) => (decision === "approve" ? adminClient.approve(id, "ব্যালান্স পেজ থেকে অনুমোদিত") : adminClient.reject(id, "ব্যালান্স পেজ থেকে বাতিল")),
+    onSuccess: async (_data, variables) => {
+      toast.success(variables.decision === "approve" ? "অনুমোদন দিয়েছেন" : "অনুরোধ বাতিল করেছেন");
+      await refresh();
+    },
+    onError: (error) => notifyAdminError(error),
+  });
+
+  const amountValue = /^[1-9]\d*$/.test(amount) ? BigInt(amount) : null;
+  const current = selected ? BigInt(selected.balance) : 0n;
+  const after = amountValue === null ? null : direction === "credit" ? current + amountValue : current - amountValue;
+  const formValid = Boolean(selected && amountValue && ticket.trim().length >= 3 && reason.trim().length >= 3 && after !== null && after >= 0n);
+
+  return (
+    <div>
+      <PageHeader title="ইউজারের ব্যালান্স" description="প্লেয়ারের ওয়ালেট খুঁজে কারণসহ কয়েন যোগ করুন বা কাটুন। প্রতিটি পরিবর্তনের রেকর্ড থাকে।" />
+      {!canAdjust && <p className="mb-5 rounded-xl bg-paper p-3 text-sm">আপনার ভূমিকায় ব্যালান্স শুধু দেখা যাবে, বদলানো যাবে না।</p>}
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
+        <Section title="প্লেয়ার খুঁজুন" description="প্ল্যাটফর্ম ইউজার আইডি দিয়ে খুঁজুন, তারপর তালিকা থেকে বেছে নিন।">
+          <label className="relative mb-4 block">
+            <span className="sr-only">ইউজার আইডি</span>
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ইউজার আইডি" className="h-11 w-full rounded-lg border border-line bg-white pl-9 pr-3 text-base" />
+          </label>
+          {wallets.isError && <AdminErrorAlert error={wallets.error} onRetry={() => void wallets.refetch()} compact />}
+          <ResponsiveTable
+            rows={wallets.data?.data ?? []}
+            rowKey={(row) => row.id}
+            onRowClick={(row) => { setSelected(row); setConfirming(false); }}
+            selectedKey={selected?.id}
+            empty={wallets.isLoading ? null : <EmptyState title="কোনো ওয়ালেট পাওয়া যায়নি" description="আইডি ঠিক আছে কিনা দেখুন। প্লেয়ার একবার গেম খুললে তার ওয়ালেট তৈরি হয়।" />}
+            columns={[
+              { key: "user", header: "ইউজার আইডি", primary: true, cell: (row) => <span className="break-all font-medium">{row.user_id}</span> },
+              { key: "balance", header: "ব্যালান্স", align: "right", cell: (row) => <span className="font-semibold">{formatCoins(row.balance)}</span> },
+              { key: "updated", header: "শেষ পরিবর্তন", cell: (row) => <span className="text-sm text-muted">{formatRelative(row.updated_at)}</span> },
+            ]}
+          />
+        </Section>
+
+        <Section title="ব্যালান্স বদলান" className="xl:sticky xl:top-20 xl:self-start">
+          {!selected ? (
+            <EmptyState title="আগে একজন প্লেয়ার বেছে নিন" description="বাঁ পাশের তালিকা থেকে একটি ওয়ালেটে চাপুন।" />
+          ) : (
+            <form
+              className="space-y-4"
+              onSubmit={(event) => { event.preventDefault(); if (formValid) setConfirming(true); }}
+            >
+              <div className="rounded-xl bg-navy p-4 text-white">
+                <p className="break-all text-sm text-white/70">{selected.user_id}</p>
+                <p className="mt-1 text-sm text-white/70">বর্তমান ব্যালান্স</p>
+                <p className="text-3xl font-bold">{formatCoins(selected.balance)} <span className="text-base font-normal text-white/60">কয়েন</span></p>
+              </div>
+              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="কী করবেন">
+                {(["credit", "debit"] as const).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={direction === value}
+                    onClick={() => setDirection(value)}
+                    className={cn("flex h-11 items-center justify-center gap-2 rounded-xl border font-medium", direction === value ? (value === "credit" ? "border-ledger bg-ledger-soft text-ledger" : "border-loss bg-loss-soft text-loss") : "border-line")}
+                  >
+                    {value === "credit" ? <Plus className="size-4" /> : <Minus className="size-4" />}
+                    {value === "credit" ? "কয়েন যোগ" : "কয়েন কাটা"}
+                  </button>
+                ))}
+              </div>
+              <label className="block">
+                <span className="mb-1 block font-medium">পরিমাণ (কয়েন)</span>
+                <input value={amount} onChange={(event) => setAmount(event.target.value.replace(/[^\d]/g, ""))} inputMode="numeric" className="h-11 w-full rounded-lg border border-line px-3 text-base" />
+              </label>
+              {after !== null && (
+                <p className={cn("flex flex-wrap items-center gap-2 rounded-xl p-3", after < 0n ? "bg-loss-soft text-loss" : "bg-paper")}>
+                  <span>{formatCoins(current)}</span>
+                  <ArrowRight className="size-4" aria-label="থেকে" />
+                  <span className="font-semibold">{formatCoins(after)} কয়েন</span>
+                  {after < 0n && <span className="w-full text-sm">ব্যালান্স শূন্যের নিচে যেতে পারে না — কম পরিমাণ দিন।</span>}
+                </p>
+              )}
+              <label className="block">
+                <span className="mb-1 block font-medium">টিকিট নম্বর</span>
+                <input value={ticket} onChange={(event) => setTicket(event.target.value)} placeholder="যেমন SUPPORT-1234" className="h-11 w-full rounded-lg border border-line px-3 text-base" />
+              </label>
+              <label className="block">
+                <span className="mb-1 block font-medium">কারণ</span>
+                <Textarea value={reason} onChange={(event) => setReason(event.target.value)} rows={2} placeholder="কেন বদলাচ্ছেন" className="text-base" />
+              </label>
+              <button type="submit" disabled={!canAdjust || !formValid} className="h-11 w-full rounded-xl bg-navy font-medium text-white disabled:opacity-40">
+                পরের ধাপ — মিলিয়ে দেখুন
+              </button>
+            </form>
+          )}
+        </Section>
+      </div>
+
+      {canSeeApprovals && (approvals.data?.length ?? 0) > 0 && (
+        <Section title="অপেক্ষমাণ অনুরোধ" description="বড় পরিমাণে আরেকজন অ্যাডমিনের অনুমোদন লাগে। অনুমোদনের পর অনুরোধকারী “চালু করুন” চাপেন।" className="mt-6">
+          <ul className="space-y-3">
+            {(approvals.data ?? []).map((approval) => {
+              const payload = approval.payload as Partial<WalletAdjustmentInput>;
+              const mine = approval.requested_by_admin_id === identity.id;
+              const ready = approvalPayload(approval);
+              return (
+                <li key={approval.id} className="flex flex-col gap-3 rounded-xl border border-line p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="font-semibold">
+                      <span className={payload.direction === "debit" ? "text-loss" : "text-ledger"}>{payload.direction === "debit" ? "−" : "+"}{formatCoins(payload.amount)}</span> কয়েন · <span className="break-all">{payload.user_id}</span>
+                    </p>
+                    <p className="text-sm text-muted">“{payload.reason}” · {mine ? "আপনার অনুরোধ" : "অন্য অ্যাডমিন"} · {formatRelative(approval.created_at)}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {approval.status === "pending" && !mine && hasAdminPermission(identity.role, "approval.decide") && (
+                      <>
+                        <button type="button" onClick={() => decide.mutate({ id: approval.id, decision: "approve" })} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-ledger px-3 text-sm font-medium text-white"><CheckCircle2 className="size-4" /> অনুমোদন দিন</button>
+                        <button type="button" onClick={() => decide.mutate({ id: approval.id, decision: "reject" })} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-sm"><XCircle className="size-4" /> বাতিল</button>
+                      </>
+                    )}
+                    {approval.status === "pending" && mine && <span className="text-sm text-muted">আরেকজন অ্যাডমিনের অপেক্ষায়</span>}
+                    {approval.status === "approved" && mine && ready && (
+                      <button type="button" disabled={adjust.isPending} onClick={() => adjust.mutate(ready)} className="h-9 rounded-lg bg-navy px-3 text-sm font-medium text-white">চালু করুন</button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </Section>
+      )}
+
+      <Dialog open={confirming} onOpenChange={setConfirming}>
+        <DialogContent className="admin-console">
+          <DialogHeader>
+            <DialogTitle>মিলিয়ে দেখুন</DialogTitle>
+            <DialogDescription>{instant ? "নিশ্চিত করলে সাথে সাথে বদলে যাবে।" : "বড় পরিমাণ হলে আরেকজন অ্যাডমিনের অনুমোদন লাগবে।"}</DialogDescription>
+          </DialogHeader>
+          {selected && after !== null && (
+            <dl className="space-y-2 text-sm">
+              <div className="flex justify-between gap-3"><dt className="text-muted">প্লেয়ার</dt><dd className="break-all text-right font-medium">{selected.user_id}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-muted">{direction === "credit" ? "যোগ হবে" : "কাটা হবে"}</dt><dd className={cn("font-semibold", direction === "credit" ? "text-ledger" : "text-loss")}>{formatCoins(amount)} কয়েন</dd></div>
+              <div className="flex justify-between gap-3 rounded-xl bg-paper p-3"><dt>ব্যালান্স</dt><dd className="font-semibold">{formatCoins(current)} → {formatCoins(after)}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-muted">কারণ</dt><dd className="text-right">{reason}</dd></div>
+            </dl>
+          )}
+          <DialogFooter>
+            <button type="button" onClick={() => setConfirming(false)} className="h-10 rounded-xl border border-line px-4">ফিরে যান</button>
+            <button
+              type="button"
+              disabled={adjust.isPending}
+              onClick={() => selected && adjust.mutate({ user_id: selected.user_id, direction, amount, ticket_reference: ticket.trim(), reason: reason.trim() })}
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-navy px-4 font-medium text-white disabled:opacity-40"
+            >
+              {adjust.isPending && <Loader2 className="size-4 animate-spin" />} নিশ্চিত করুন
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
 }

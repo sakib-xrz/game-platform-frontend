@@ -1,22 +1,91 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowDownLeft, ArrowUpRight, Check, Loader2, Search, UserRound, Users } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useEffect, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, Copy, Search } from "lucide-react";
+import { toast } from "sonner";
+import { AdminErrorAlert, AdminSelect } from "@/components/admin/admin-ui";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { EmptyState, PageHeader, ResponsiveTable, Section, SkeletonBlock } from "@/components/admin/ui";
 import { adminClient } from "@/lib/admin-client";
+import { formatCoins, formatCount, formatDateTime, formatRelative } from "@/lib/admin-format";
+import { cn } from "@/lib/utils";
 import type { PlatformUserRecord } from "@/types/admin";
 
-function buildQuery(search: string, appId: string, page: number) {
-  const params = new URLSearchParams({ page: String(page), limit: "20" });
-  if (search) params.set("search", search);
-  if (appId && appId !== "all") params.set("platform_app_id", appId);
-  return `?${params.toString()}`;
+const copy = (text: string) => {
+  void navigator.clipboard?.writeText(text);
+  toast.success("কপি হয়েছে");
+};
+
+function UserDetail({ user, onClose }: { user: PlatformUserRecord | null; onClose: () => void }) {
+  const ledger = useQuery({
+    queryKey: ["admin", "platform-users", "ledger", user?.id],
+    queryFn: () => adminClient.platformUserLedger(user!.id, "?page=1&limit=100"),
+    enabled: Boolean(user?.id),
+  });
+  return (
+    <Sheet open={Boolean(user)} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <SheetContent side="right" className="admin-console w-full gap-0 overflow-y-auto p-0 sm:max-w-lg">
+        {user && (
+          <>
+            <SheetHeader className="border-b border-line px-5 py-4">
+              <SheetTitle className="pr-8 text-lg text-navy">{user.display_name || user.external_user_id}</SheetTitle>
+              <SheetDescription className="text-muted">{user.app_name} · {user.status === "active" ? "সক্রিয়" : "নিষ্ক্রিয়"}</SheetDescription>
+            </SheetHeader>
+            <div className="space-y-5 px-5 py-5">
+              <div className="rounded-xl bg-navy p-4 text-white">
+                <p className="text-sm text-white/70">বর্তমান ব্যালান্স</p>
+                <p className="text-3xl font-bold">{formatCoins(user.balance)} <span className="text-base font-normal text-white/60">কয়েন</span></p>
+              </div>
+              <dl className="space-y-2 text-sm">
+                {[
+                  ["হোস্ট অ্যাপের আইডি", user.external_user_id],
+                  ["গেমের ভেতরের আইডি", user.id],
+                ].map(([label, value]) => (
+                  <div key={label} className="flex items-center justify-between gap-3">
+                    <dt className="text-muted">{label}</dt>
+                    <dd className="flex min-w-0 items-center gap-1">
+                      <code className="truncate rounded bg-paper px-1.5 py-0.5 text-xs">{value}</code>
+                      <button type="button" onClick={() => copy(value!)} aria-label={`${label} কপি করুন`} className="grid size-7 place-items-center rounded hover:bg-paper"><Copy className="size-3.5" /></button>
+                    </dd>
+                  </div>
+                ))}
+                <div className="flex justify-between gap-3"><dt className="text-muted">ইমেইল</dt><dd className="truncate">{user.email || "—"}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-muted">প্রথম এসেছে</dt><dd>{formatDateTime(user.created_at)}</dd></div>
+              </dl>
+              <div>
+                <h3 className="mb-1 font-semibold">কয়েন আসা-যাওয়া</h3>
+                <p className="mb-3 text-sm text-muted">হোস্ট অ্যাপ থেকে গেমে কয়েন আনা (জমা) আর গেম থেকে ফিরিয়ে নেওয়া (তোলা)।</p>
+                {ledger.isError && <AdminErrorAlert error={ledger.error} onRetry={() => void ledger.refetch()} compact />}
+                {ledger.isLoading && <SkeletonBlock className="h-32 w-full" />}
+                {ledger.data && ledger.data.data.length === 0 && <EmptyState title="এখনো কোনো লেনদেন নেই" />}
+                <ul className="space-y-2">
+                  {(ledger.data?.data ?? []).map((entry) => {
+                    const deposit = entry.type === "deposit";
+                    return (
+                      <li key={entry.id} className="rounded-xl border border-line p-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <span className="flex items-center gap-2">
+                            {deposit ? <ArrowDownLeft className="size-4 text-ledger" /> : <ArrowUpRight className="size-4 text-coin" />}
+                            <span>
+                              <span className="block font-medium">{deposit ? "জমা (গেমে এনেছে)" : "তোলা (ফিরিয়ে নিয়েছে)"}</span>
+                              <span className="block text-xs text-muted">{formatDateTime(entry.created_at)}</span>
+                            </span>
+                          </span>
+                          <span className={cn("font-semibold", deposit ? "text-ledger" : "text-coin")}>{deposit ? "+" : "−"}{formatCoins(entry.amount)}</span>
+                        </div>
+                        <p className="mt-1 text-xs text-muted">ব্যালান্স {formatCoins(entry.balance_before)} → {formatCoins(entry.balance_after)}</p>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </div>
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
 }
 
 export function PlatformUsersAdminPanel() {
@@ -27,257 +96,66 @@ export function PlatformUsersAdminPanel() {
   const [selected, setSelected] = useState<PlatformUserRecord | null>(null);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebounced(search.trim()), 300);
+    const timer = window.setTimeout(() => { setDebounced(search.trim()); setPage(1); }, 300);
     return () => window.clearTimeout(timer);
   }, [search]);
 
-  const query = buildQuery(debounced, appId, page);
-  const users = useQuery({
-    queryKey: ["admin", "platform-users", debounced, appId, page],
-    queryFn: () => adminClient.platformUsers(query),
-  });
-  const apps = useQuery({
-    queryKey: ["admin", "platform-users", "apps"],
-    queryFn: () => adminClient.platformUserApps(),
-  });
-  const ledger = useQuery({
-    queryKey: ["admin", "platform-users", "ledger", selected?.id],
-    queryFn: () => adminClient.platformUserLedger(selected!.id, "?page=1&limit=100"),
-    enabled: Boolean(selected?.id),
-  });
-
-  const totalPages = useMemo(() => {
-    const total = users.data?.meta.total ?? 0;
-    const limit = users.data?.meta.limit ?? 20;
-    return Math.max(1, Math.ceil(total / limit));
-  }, [users.data]);
+  const params = new URLSearchParams({ page: String(page), limit: "20" });
+  if (debounced) params.set("search", debounced);
+  if (appId !== "all") params.set("platform_app_id", appId);
+  const users = useQuery({ queryKey: ["admin", "platform-users", params.toString()], queryFn: () => adminClient.platformUsers(`?${params.toString()}`), placeholderData: keepPreviousData });
+  const apps = useQuery({ queryKey: ["admin", "platform-users", "apps"], queryFn: adminClient.platformUserApps, staleTime: 5 * 60_000 });
+  const total = users.data?.meta.total ?? 0;
+  const pages = Math.max(1, Math.ceil(total / 20));
 
   return (
-    <div className="space-y-6">
-      <div>
-        <p className="text-sm font-medium text-slate-500">প্ল্যাটফর্ম ইন্টিগ্রেশন</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight">প্ল্যাটফর্ম ইউজার</h1>
-        <p className="mt-2 max-w-2xl text-sm text-slate-500">
-          পার্টনার অ্যাপ থেকে আসা ইউজারদের দেখুন, ব্যালান্স আর কয়েন জমা-তোলার ইতিহাস দেখুন।
-        </p>
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(380px,.8fr)]">
-        <Card>
-          <CardHeader>
-            <CardTitle>ইউজার তালিকা</CardTitle>
-            <CardDescription>এক্সটার্নাল আইডি, ইমেইল বা নাম দিয়ে খুঁজুন।</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <div className="relative flex-1">
-                <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
-                <Input
-                  className="pl-9"
-                  value={search}
-                  onChange={(event) => {
-                    setSearch(event.target.value);
-                    setPage(1);
-                  }}
-                  placeholder="ইউজার খুঁজুন…"
-                />
-              </div>
-              <Select
-                value={appId}
-                onValueChange={(value) => {
-                  setAppId(value);
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger className="w-full sm:w-56">
-                  <SelectValue placeholder="সব অ্যাপ" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">সব অ্যাপ</SelectItem>
-                  {(apps.data || []).map((app) => (
-                    <SelectItem key={app.id} value={app.id}>
-                      {app.app_name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {users.isLoading ? (
-              <div className="grid min-h-40 place-items-center">
-                <Loader2 className="animate-spin text-slate-400" />
-              </div>
-            ) : users.data?.data.length ? (
-              <>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>ইউজার</TableHead>
-                      <TableHead>এক্সটার্নাল আইডি</TableHead>
-                      <TableHead>অ্যাপ</TableHead>
-                      <TableHead>ব্যালান্স</TableHead>
-                      <TableHead>অবস্থা</TableHead>
-                      <TableHead />
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {users.data.data.map((user) => (
-                      <TableRow key={user.id} className={selected?.id === user.id ? "bg-slate-100" : ""}>
-                        <TableCell>
-                          <div className="font-medium">{user.display_name}</div>
-                          <div className="text-xs text-slate-500">{user.email}</div>
-                        </TableCell>
-                        <TableCell>
-                          <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-800">
-                            {user.external_user_id}
-                          </code>
-                        </TableCell>
-                        <TableCell>
-                          <div>{user.app_name}</div>
-                          <div className="text-xs text-slate-500">{user.package_name}</div>
-                        </TableCell>
-                        <TableCell>
-                          {user.balance} {user.currency}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={user.status === "active" ? "success" : "secondary"}>{user.status}</Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Button
-                            size="sm"
-                            variant={selected?.id === user.id ? "default" : "outline"}
-                            onClick={() => setSelected(user)}
-                          >
-                            {selected?.id === user.id ? <Check /> : <UserRound />}
-                            View
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-                <div className="flex items-center justify-between text-sm text-slate-500">
-                  <span>
-                    Page {page} of {totalPages} · {users.data.meta.total} users
-                  </span>
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>
-                      আগের
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={page >= totalPages}
-                      onClick={() => setPage((value) => value + 1)}
-                    >
-                      পরের
-                    </Button>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
-                এই খোঁজে কোনো ইউজার পাওয়া যায়নি।
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>ইউজারের বিস্তারিত ও লেনদেন</CardTitle>
-            <CardDescription>
-              {selected ? `${selected.display_name} (${selected.external_user_id})` : "লেনদেন দেখতে একজন ইউজার বেছে নিন।"}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {selected ? (
-              <div className="space-y-5">
-                <div className="rounded-xl bg-slate-950 p-5 text-white">
-                  <div className="flex items-center gap-2 text-sm text-slate-300">
-                    <Users className="size-4" />
-                    বর্তমান ব্যালান্স
-                  </div>
-                  <p className="mt-2 text-3xl font-bold">
-                    {selected.balance} <span className="text-base text-slate-400">{selected.currency}</span>
-                  </p>
-                  <p className="mt-2 text-xs text-slate-400">
-                    {selected.app_name} · synced {new Date(selected.created_at).toLocaleString()}
-                  </p>
-                </div>
-
-                <div className="grid gap-2 text-sm">
-                  <div className="flex justify-between gap-3">
-                    <span className="text-slate-500">এক্সটার্নাল আইডি</span>
-                    <code className="truncate rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-800">
-                      {selected.external_user_id}
-                    </code>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <span className="text-slate-500">ইন্টারনাল আইডি</span>
-                    <span className="truncate font-mono text-xs">{selected.id}</span>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <span className="text-slate-500">ইমেইল</span>
-                    <span>{selected.email}</span>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <span className="text-slate-500">আপডেট</span>
-                    <span>{new Date(selected.updated_at).toLocaleString()}</span>
-                  </div>
-                </div>
-
-                <div>
-                  <p className="mb-3 text-sm font-medium">কয়েনের লেনদেন</p>
-                  {ledger.isLoading ? (
-                    <div className="grid min-h-24 place-items-center">
-                      <Loader2 className="animate-spin text-slate-400" />
-                    </div>
-                  ) : ledger.data?.data.length ? (
-                    <div className="max-h-[420px] space-y-2 overflow-y-auto pr-1">
-                      {ledger.data.data.map((entry) => (
-                        <div key={entry.id} className="rounded-lg border border-slate-200 p-3">
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="flex items-center gap-2">
-                              {entry.type === "deposit" ? (
-                                <ArrowDownLeft className="size-4 text-emerald-600" />
-                              ) : (
-                                <ArrowUpRight className="size-4 text-amber-600" />
-                              )}
-                              <div>
-                                <p className="text-sm font-medium capitalize">{entry.type}</p>
-                                <p className="text-xs text-slate-500">{new Date(entry.created_at).toLocaleString()}</p>
-                              </div>
-                            </div>
-                            <Badge variant={entry.type === "deposit" ? "success" : "warning"}>
-                              {entry.type === "deposit" ? "+" : "-"}
-                              {entry.amount}
-                            </Badge>
-                          </div>
-                          <div className="mt-2 grid gap-1 text-xs text-slate-500">
-                            <p>Balance: {entry.balance_before} → {entry.balance_after}</p>
-                            {entry.client_request_id && <p className="truncate font-mono">Request: {entry.client_request_id}</p>}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-sm text-slate-500">এই ইউজারের এখনো কোনো কয়েন লেনদেন নেই।</p>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div className="grid min-h-80 place-items-center rounded-xl border border-dashed border-slate-300 text-center">
-                <div>
-                  <UserRound className="mx-auto size-8 text-slate-400" />
-                  <p className="mt-3 text-sm font-medium">কোনো ইউজার বাছাই হয়নি</p>
-                  <p className="mt-1 text-xs text-slate-500">তালিকা থেকে একজন ইউজার বেছে নিন।</p>
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+    <div>
+      <PageHeader title="প্ল্যাটফর্ম ইউজার" description="হোস্ট অ্যাপ থেকে আসা প্লেয়াররা — তাদের ব্যালান্স আর কয়েন আসা-যাওয়ার ইতিহাস।" />
+      <Section>
+        <div className="mb-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_240px]">
+          <label className="relative">
+            <span className="sr-only">ইউজার খুঁজুন</span>
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="নাম, ইমেইল বা হোস্ট অ্যাপের আইডি" className="h-10 w-full rounded-lg border border-line bg-white pl-9 pr-3 text-[15px]" />
+          </label>
+          <AdminSelect label="অ্যাপ" value={appId} onValueChange={(value) => { setAppId(value); setPage(1); }} options={[{ value: "all", label: "সব অ্যাপ" }, ...(apps.data ?? []).map((app) => ({ value: app.id, label: app.app_name }))]} />
+        </div>
+        {users.isError && !users.data && <AdminErrorAlert error={users.error} onRetry={() => void users.refetch()} compact />}
+        <ResponsiveTable
+          rows={users.data?.data ?? []}
+          rowKey={(row) => row.id}
+          onRowClick={setSelected}
+          selectedKey={selected?.id}
+          empty={users.isLoading ? <SkeletonBlock className="h-40 w-full" /> : <EmptyState title="কোনো ইউজার পাওয়া যায়নি" description={debounced ? "অন্য নাম বা আইডি দিয়ে খুঁজুন।" : "হোস্ট অ্যাপ থেকে কেউ এখনো গেমে আসেনি।"} />}
+          columns={[
+            {
+              key: "user",
+              header: "ইউজার",
+              primary: true,
+              cell: (row) => (
+                <span className="block min-w-0">
+                  <span className="block truncate font-medium">{row.display_name || row.external_user_id}</span>
+                  <span className="block truncate text-xs text-muted">{row.email || row.external_user_id}</span>
+                </span>
+              ),
+            },
+            { key: "app", header: "অ্যাপ", cell: (row) => row.app_name },
+            { key: "balance", header: "ব্যালান্স", align: "right", cell: (row) => <span className="font-semibold">{formatCoins(row.balance)}</span> },
+            { key: "status", header: "অবস্থা", cell: (row) => <span className={cn("rounded-full px-2 py-0.5 text-sm", row.status === "active" ? "bg-ledger-soft text-ledger" : "bg-paper text-muted")}>{row.status === "active" ? "সক্রিয়" : "নিষ্ক্রিয়"}</span> },
+            { key: "updated", header: "শেষ পরিবর্তন", hideOnMobile: true, cell: (row) => <span className="text-sm text-muted">{formatRelative(row.updated_at)}</span> },
+          ]}
+        />
+        {total > 20 && (
+          <nav aria-label="পেজ" className="mt-4 flex items-center justify-between gap-3 text-sm">
+            <span className="text-muted">মোট {formatCount(total)} জন · পেজ {page} / {pages}</span>
+            <span className="flex gap-2">
+              <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)} className="flex h-9 items-center gap-1 rounded-lg border border-line bg-white px-3 disabled:opacity-40"><ChevronLeft className="size-4" /> আগের</button>
+              <button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)} className="flex h-9 items-center gap-1 rounded-lg border border-line bg-white px-3 disabled:opacity-40">পরের <ChevronRight className="size-4" /></button>
+            </span>
+          </nav>
+        )}
+      </Section>
+      <UserDetail user={selected} onClose={() => setSelected(null)} />
     </div>
   );
 }
