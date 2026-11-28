@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, CheckCircle2, Loader2, Minus, Plus, Search, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useAdminIdentity } from "@/components/admin/admin-gate";
-import { AdminErrorAlert } from "@/components/admin/admin-ui";
+import { AdminErrorAlert, AdminSelect } from "@/components/admin/admin-ui";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { EmptyState, PageHeader, ResponsiveTable, Section } from "@/components/admin/ui";
@@ -22,6 +22,19 @@ const approvalPayload = (approval: AdminApproval): WalletAdjustmentInput | null 
   return { user_id: payload.user_id, direction: payload.direction, amount: payload.amount, reason: payload.reason, ticket_reference: payload.ticket_reference, approval_id: approval.id };
 };
 
+const playerName = (wallet: AdminWalletSearchItem) => wallet.player?.display_name?.trim() || (wallet.player ? `প্লেয়ার ${wallet.player.external_user_id}` : wallet.user_id);
+
+function PlayerCell({ wallet }: { wallet: AdminWalletSearchItem }) {
+  return (
+    <span className="block min-w-0">
+      <span className="block truncate font-medium">{playerName(wallet)}</span>
+      <span className="block truncate text-xs text-muted">
+        {wallet.player ? <>অ্যাপের আইডি <span className="font-medium text-navy">{wallet.player.external_user_id}</span></> : "অ্যাপের তথ্য নেই"}
+      </span>
+    </span>
+  );
+}
+
 export function BalanceAdjustmentPanel() {
   const identity = useAdminIdentity();
   const queryClient = useQueryClient();
@@ -31,6 +44,7 @@ export function BalanceAdjustmentPanel() {
 
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
+  const [appId, setAppId] = useState("all");
   const [selected, setSelected] = useState<AdminWalletSearchItem | null>(null);
   const [direction, setDirection] = useState<"credit" | "debit">("credit");
   const [amount, setAmount] = useState("");
@@ -43,7 +57,11 @@ export function BalanceAdjustmentPanel() {
     return () => window.clearTimeout(timer);
   }, [search]);
 
-  const wallets = useQuery({ queryKey: ["admin", "wallets", debounced], queryFn: () => adminClient.wallets(`?page=1&limit=20&search=${encodeURIComponent(debounced)}`) });
+  const params = new URLSearchParams({ page: "1", limit: "20" });
+  if (debounced) params.set("search", debounced);
+  if (appId !== "all") params.set("platform_app_id", appId);
+  const wallets = useQuery({ queryKey: ["admin", "wallets", params.toString()], queryFn: () => adminClient.wallets(`?${params.toString()}`), placeholderData: keepPreviousData });
+  const apps = useQuery({ queryKey: ["admin", "platform-users", "apps"], queryFn: adminClient.platformUserApps, staleTime: 5 * 60_000 });
   const approvals = useQuery({
     queryKey: ["admin", "approvals", "wallet"],
     queryFn: () => adminClient.approvalsPaged("?page=1&limit=100"),
@@ -91,12 +109,15 @@ export function BalanceAdjustmentPanel() {
       {!canAdjust && <p className="mb-5 rounded-xl bg-paper p-3 text-sm">আপনার ভূমিকায় ব্যালান্স শুধু দেখা যাবে, বদলানো যাবে না।</p>}
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
-        <Section title="প্লেয়ার খুঁজুন" description="প্ল্যাটফর্ম ইউজার আইডি দিয়ে খুঁজুন, তারপর তালিকা থেকে বেছে নিন।">
-          <label className="relative mb-4 block">
-            <span className="sr-only">ইউজার আইডি</span>
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ইউজার আইডি" className="h-11 w-full rounded-lg border border-line bg-white pl-9 pr-3 text-base" />
-          </label>
+        <Section title="প্লেয়ার খুঁজুন" description="প্লেয়ারের অ্যাপের ইউজার আইডি বা নাম লিখুন, তারপর তালিকা থেকে বেছে নিন।">
+          <div className="mb-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px]">
+            <label className="relative block">
+              <span className="sr-only">অ্যাপের ইউজার আইডি বা নাম</span>
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="অ্যাপের ইউজার আইডি বা নাম" className="h-11 w-full rounded-lg border border-line bg-white pl-9 pr-3 text-base" />
+            </label>
+            <AdminSelect label="অ্যাপ" value={appId} onValueChange={setAppId} options={[{ value: "all", label: "সব অ্যাপ" }, ...(apps.data ?? []).map((app) => ({ value: app.id, label: app.app_name }))]} />
+          </div>
           {wallets.isError && <AdminErrorAlert error={wallets.error} onRetry={() => void wallets.refetch()} compact />}
           <ResponsiveTable
             rows={wallets.data?.data ?? []}
@@ -104,11 +125,12 @@ export function BalanceAdjustmentPanel() {
             loading={wallets.isLoading}
             onRowClick={(row) => { setSelected(row); setConfirming(false); }}
             selectedKey={selected?.id}
-            empty={<EmptyState title="কোনো ওয়ালেট পাওয়া যায়নি" description="আইডি ঠিক আছে কিনা দেখুন। প্লেয়ার একবার গেম খুললে তার ওয়ালেট তৈরি হয়।" />}
+            empty={<EmptyState title="কোনো ওয়ালেট পাওয়া যায়নি" description="অ্যাপের ইউজার আইডি বা নাম ঠিক আছে কিনা দেখুন, অথবা অন্য অ্যাপ বাছুন। প্লেয়ার একবার গেম খুললে তার ওয়ালেট তৈরি হয়।" />}
             columns={[
-              { key: "user", header: "ইউজার আইডি", primary: true, cell: (row) => <span className="break-all font-medium">{row.user_id}</span> },
+              { key: "user", header: "প্লেয়ার", primary: true, cell: (row) => <PlayerCell wallet={row} /> },
+              { key: "app", header: "অ্যাপ", cell: (row) => row.player?.app_name ? <span className="rounded-full bg-paper px-2 py-0.5 text-sm">{row.player.app_name}</span> : <span className="text-muted">—</span> },
               { key: "balance", header: "ব্যালান্স", align: "right", cell: (row) => <span className="font-semibold">{formatCoins(row.balance)}</span> },
-              { key: "updated", header: "শেষ পরিবর্তন", cell: (row) => <span className="text-sm text-muted">{formatRelative(row.updated_at)}</span> },
+              { key: "updated", header: "শেষ পরিবর্তন", hideOnMobile: true, cell: (row) => <span className="text-sm text-muted">{formatRelative(row.updated_at)}</span> },
             ]}
           />
         </Section>
@@ -122,8 +144,9 @@ export function BalanceAdjustmentPanel() {
               onSubmit={(event) => { event.preventDefault(); if (formValid) setConfirming(true); }}
             >
               <div className="rounded-xl bg-navy p-4 text-white">
-                <p className="break-all text-sm text-white/70">{selected.user_id}</p>
-                <p className="mt-1 text-sm text-white/70">বর্তমান ব্যালান্স</p>
+                <p className="truncate font-semibold">{playerName(selected)}</p>
+                {selected.player && <p className="text-sm text-white/70">{selected.player.app_name ?? "অ্যাপ"} · অ্যাপের আইডি <span className="font-medium text-white">{selected.player.external_user_id}</span></p>}
+                <p className="mt-3 text-sm text-white/70">বর্তমান ব্যালান্স</p>
                 <p className="text-3xl font-bold">{formatCoins(selected.balance)} <span className="text-base font-normal text-white/60">কয়েন</span></p>
               </div>
               <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="কী করবেন">
@@ -211,7 +234,7 @@ export function BalanceAdjustmentPanel() {
           </DialogHeader>
           {selected && after !== null && (
             <dl className="space-y-2 text-sm">
-              <div className="flex justify-between gap-3"><dt className="text-muted">প্লেয়ার</dt><dd className="break-all text-right font-medium">{selected.user_id}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-muted">প্লেয়ার</dt><dd className="min-w-0 text-right font-medium"><span className="block truncate">{playerName(selected)}</span>{selected.player && <span className="block text-xs font-normal text-muted">{selected.player.app_name} · আইডি {selected.player.external_user_id}</span>}</dd></div>
               <div className="flex justify-between gap-3"><dt className="text-muted">{direction === "credit" ? "যোগ হবে" : "কাটা হবে"}</dt><dd className={cn("font-semibold", direction === "credit" ? "text-ledger" : "text-loss")}>{formatCoins(amount)} কয়েন</dd></div>
               <div className="flex justify-between gap-3 rounded-xl bg-paper p-3"><dt>ব্যালান্স</dt><dd className="font-semibold">{formatCoins(current)} → {formatCoins(after)}</dd></div>
               <div className="flex justify-between gap-3"><dt className="text-muted">কারণ</dt><dd className="text-right">{reason}</dd></div>

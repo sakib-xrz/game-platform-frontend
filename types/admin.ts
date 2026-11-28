@@ -431,6 +431,8 @@ export type AdminWalletSearchItem = {
   created_at: string;
   updated_at: string;
   currency: { code: string; name: string; symbol: string | null };
+  /** The platform player behind this wallet; null for wallets without one. */
+  player: { display_name: string | null; external_user_id: string; app_id: string | null; app_name: string | null } | null;
 };
 
 export type PlatformAppRecord = {
