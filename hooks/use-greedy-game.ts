@@ -823,6 +823,7 @@ export function useGreedyGame(
       socket.on(`${eventPrefix}.round.closed`, onRoundRefresh);
       socket.on(`${eventPrefix}.round.cancelled`, onRoundRefresh);
       socket.on(`${eventPrefix}.round.refunded`, onRoundRefresh);
+      socket.on(`${eventPrefix}.config.updated`, onRoundRefresh);
       socket.on("wallet.balance.updated", onWalletUpdate);
       socket.connect();
     } catch {
@@ -869,6 +870,7 @@ export function useGreedyGame(
         socket.off(`${eventPrefix}.round.closed`, onRoundRefresh);
         socket.off(`${eventPrefix}.round.cancelled`, onRoundRefresh);
         socket.off(`${eventPrefix}.round.refunded`, onRoundRefresh);
+        socket.off(`${eventPrefix}.config.updated`, onRoundRefresh);
         socket.off("wallet.balance.updated", onWalletUpdate);
         socket.disconnect();
       }

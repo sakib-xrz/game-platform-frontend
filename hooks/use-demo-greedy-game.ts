@@ -10,6 +10,7 @@ import {
   type DemoGreedyKind,
   type DemoOption,
 } from "@/lib/demo/demo-catalog";
+import { fetchRemoteDemoCatalog } from "@/lib/demo/demo-remote-catalog";
 import { createDemoWallet, DEMO_PLAYER, readDemoBalance, writeDemoBalance } from "@/lib/demo/demo-wallet";
 import { showToast } from "@/lib/toast";
 import type {
@@ -222,7 +223,10 @@ function buildSnapshot(
 }
 
 export function useDemoGreedyGame(kind: DemoGreedyKind) {
-  const catalog = DEMO_GREEDY_CATALOGS[kind];
+  const [catalog, setCatalog] = useState<DemoGreedyCatalog>(() => DEMO_GREEDY_CATALOGS[kind]);
+  // Greedy Classic mirrors the admin-published config; wait for it (or its
+  // failure) before starting the engine so the first round uses live values.
+  const [catalogReady, setCatalogReady] = useState(kind !== "greedy-classic");
   const [snapshot, setSnapshot] = useState<GreedySnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [betLandings, setBetLandings] = useState<BetLanding[]>([]);
@@ -358,6 +362,23 @@ export function useDemoGreedyGame(kind: DemoGreedyKind) {
   }, [catalog.chips, catalog.options, queueLanding]);
 
   useEffect(() => {
+    if (kind !== "greedy-classic") return;
+    let cancelled = false;
+    void fetchRemoteDemoCatalog(kind, DEMO_GREEDY_CATALOGS[kind]).then((remote) => {
+      if (cancelled) return;
+      if (remote) {
+        setCatalog(remote);
+        setResultModalDisplayMs(remote.result_duration_ms);
+      }
+      setCatalogReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [kind]);
+
+  useEffect(() => {
+    if (!catalogReady) return;
     const now = Date.now();
     numberRef.current = 1;
     historyRef.current = [];
@@ -377,7 +398,7 @@ export function useDemoGreedyGame(kind: DemoGreedyKind) {
       for (const landingTimer of landingTimersRef.current) window.clearTimeout(landingTimer);
       landingTimersRef.current.clear();
     };
-  }, [advance, catalog, publish, spawnFakeBet]);
+  }, [advance, catalog, catalogReady, publish, spawnFakeBet]);
 
   const placeBet = useCallback(async (
     option: PublicOption,

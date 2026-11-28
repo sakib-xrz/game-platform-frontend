@@ -50,6 +50,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { adminClient } from "@/lib/admin-client";
+import { classicFallbackArtwork } from "@/lib/greedy-classic-art";
 import { canManageGames } from "@/lib/admin-permissions";
 import type {
   AdminApproval,
@@ -605,6 +606,7 @@ export function GreedyClassicAdminPanel() {
                 validateConfig={gameClient.validateConfig}
                 uploadAsset={gameClient.uploadAsset}
                 gameLabel={gameLabel}
+                fallbackArtwork={classicFallbackArtwork}
               />
             </div>
           )}

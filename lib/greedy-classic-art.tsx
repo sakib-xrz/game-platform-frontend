@@ -143,3 +143,25 @@ export function ClassicOptionArtwork({
     </span>
   );
 }
+
+/**
+ * Admin preview of what players see for an option without uploaded artwork:
+ * the bundled fruit art and the player-facing name.
+ */
+export function classicFallbackArtwork(option: {
+  code: string;
+  name: string;
+}): { art: ReactNode; label: string } | null {
+  if (!resolveClassicFood(option.code)) return null;
+  const label = getClassicOptionDisplayName(option.code, option.name, null);
+  return {
+    art: (
+      <ClassicOptionArtwork
+        code={option.code}
+        name={label}
+        className="size-full object-contain p-1 text-2xl"
+      />
+    ),
+    label,
+  };
+}

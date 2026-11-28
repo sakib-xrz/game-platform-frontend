@@ -18,8 +18,8 @@ import { useGameSound } from "@/hooks/use-game-sound";
 import { useDemoGreedyGame } from "@/hooks/use-demo-greedy-game";
 import { useGreedyClassicGame } from "@/hooks/use-greedy-classic-game";
 import { useGreedyDrawFocus } from "@/hooks/use-greedy-draw-focus";
-import { formatCompactAmount, formatInteger } from "@/lib/format";
-import { getClassicOptionDisplayName } from "@/lib/greedy-classic-art";
+import { formatCompactAmount, formatInteger, formatMultiplier } from "@/lib/format";
+import { ClassicOptionArtwork, getClassicOptionDisplayName } from "@/lib/greedy-classic-art";
 import { usePlayerHref } from "@/hooks/use-player-href";
 import type { PublicBetAggregate, PublicOption } from "@/types/greedy";
 import { sendGameClose, sendGameRecharge, onHostWalletUpdate } from "@/lib/game-bridge";
@@ -764,38 +764,42 @@ function GreedyClassicGameScreenView({
 
             {helpTab === "odds" ? (
               <div className="gc-help__odds-grid">
-                <div className="gc-help__odds-card">
-                  <span>🍌 Banana</span>
-                  <strong>Win 4x</strong>
-                </div>
-                <div className="gc-help__odds-card">
-                  <span>🥥 Coconut</span>
-                  <strong>Win 5x</strong>
-                </div>
-                <div className="gc-help__odds-card">
-                  <span>🍍 Pineapple</span>
-                  <strong>Win 6x</strong>
-                </div>
-                <div className="gc-help__odds-card">
-                  <span>🥭 Mango</span>
-                  <strong>Win 7x</strong>
-                </div>
-                <div className="gc-help__odds-card">
-                  <span>🍉 Watermelon</span>
-                  <strong>Win 8x</strong>
-                </div>
-                <div className="gc-help__odds-card">
-                  <span>⭐ Starfruit</span>
-                  <strong>Win 10x</strong>
-                </div>
-                <div className="gc-help__odds-card">
-                  <span>🍓 Berries</span>
-                  <strong>Win 15x</strong>
-                </div>
-                <div className="gc-help__odds-card gc-help__odds-card--jackpot">
-                  <span>💎 Crown Gem</span>
-                  <strong>Win 20x</strong>
-                </div>
+                {options.map((option, index) => {
+                  const displayName = getClassicOptionDisplayName(
+                    option.code,
+                    option.name,
+                    option.image_url,
+                  );
+                  const isJackpot =
+                    options.length % 2 === 1 && index === options.length - 1;
+                  return (
+                    <div
+                      key={option.id}
+                      className={clsx(
+                        "gc-help__odds-card",
+                        isJackpot && "gc-help__odds-card--jackpot",
+                      )}
+                    >
+                      <span className="gc-help__odds-name">
+                        <ClassicOptionArtwork
+                          imageUrl={option.image_url}
+                          code={option.code}
+                          name={displayName}
+                          className="gc-help__odds-art"
+                        />
+                        {displayName}
+                      </span>
+                      <strong>
+                        Win{" "}
+                        {option.payout_multiplier ||
+                          formatMultiplier(
+                            option.payout_numerator,
+                            option.payout_denominator,
+                          )}
+                      </strong>
+                    </div>
+                  );
+                })}
               </div>
             ) : null}
 

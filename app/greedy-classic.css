@@ -1860,6 +1860,23 @@
   color: #fff4cf;
 }
 
+.gc-help__odds-name {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.gc-help__odds-art {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  object-fit: contain;
+  font-size: 16px;
+  line-height: 22px;
+  text-align: center;
+}
+
 .gc-help__odds-card strong {
   color: #ffd65d;
   font-weight: 900;
