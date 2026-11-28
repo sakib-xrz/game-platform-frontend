@@ -5,7 +5,6 @@ import { useState, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useRouter } from "next/navigation";
 import * as Select from "@radix-ui/react-select";
-import { StatusPill } from "@/components/admin/status-pill";
 import { describeAdminError } from "@/lib/admin-error-notify";
 import { cn } from "@/lib/utils";
 
@@ -109,4 +108,3 @@ export function AdminSelect({ value, onValueChange, label, options, disabled }: 
   );
 }
 
-export { StatusPill };

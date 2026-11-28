@@ -1959,47 +1959,6 @@ a:focus-visible {
     scroll-behavior: auto !important;
   }
 }
-.admin-status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 8px;
-  border-radius: 999px;
-  background: #eef1f6;
-  color: #64728a;
-  font-size: 10px;
-  font-weight: 850;
-  letter-spacing: 0.02em;
-  text-transform: capitalize;
-  white-space: nowrap;
-}
-.admin-status-pill i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #8793a8;
-}
-.admin-status-pill.is-positive {
-  background: #e7f7ef;
-  color: #247853;
-}
-.admin-status-pill.is-positive i {
-  background: #35ae76;
-}
-.admin-status-pill.is-warning {
-  background: #fff4dc;
-  color: #9c6a12;
-}
-.admin-status-pill.is-warning i {
-  background: #e5a32d;
-}
-.admin-status-pill.is-danger {
-  background: #fff0f0;
-  color: #b23d49;
-}
-.admin-status-pill.is-danger i {
-  background: #d9535c;
-}
 @keyframes adminSpin {
   to {
     transform: rotate(360deg);
