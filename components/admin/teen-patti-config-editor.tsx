@@ -31,25 +31,25 @@ export const TEEN_PATTI_MIN_RESULT_DURATION_MS = 5000;
 const timingFields = [
   {
     name: "betting_duration_ms" as const,
-    label: "Betting duration",
+    label: "বেটিং সময়",
     min: 3,
     max: 120,
   },
   {
     name: "lock_duration_ms" as const,
-    label: "Lock duration",
+    label: "লক সময়",
     min: 0.25,
     max: 10,
   },
   {
     name: "drawing_duration_ms" as const,
-    label: "Drawing duration",
+    label: "ড্র সময়",
     min: 1,
     max: 30,
   },
   {
     name: "result_duration_ms" as const,
-    label: "Result duration",
+    label: "ফলাফল দেখানোর সময়",
     min: TEEN_PATTI_MIN_RESULT_DURATION_MS / 1000,
     max: 30,
   },
@@ -138,7 +138,7 @@ function DurationSecondsField({
           }}
         />
         <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-slate-500">
-          sec
+          সেকেন্ড
         </span>
       </div>
     </div>
@@ -154,6 +154,7 @@ export const newTeenPattiConfigDefaults: CreateTeenPattiAdminConfigInput = {
   max_single_bet: "10000",
   max_round_bet: "50000",
   rake_bps: 500,
+  winner_payout_bps: 20000,
   notes: "",
   options: [
     {
@@ -231,7 +232,7 @@ export function TeenPattiConfigEditor({
             ? result.failures
                 .map((failure) => `${failure.field}: ${failure.message}`)
                 .join("; ")
-            : "Resolve all validation errors before saving this configuration.",
+            : "সেভ করার আগে সব ভুল ঠিক করুন।",
         );
         return;
       }
@@ -250,17 +251,16 @@ export function TeenPattiConfigEditor({
     >
       {error && (
         <Alert variant="destructive">
-          <AlertTitle>Configuration blocked</AlertTitle>
+          <AlertTitle>কনফিগ আটকে আছে</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
       <Card>
         <CardHeader>
-          <CardTitle>Round timing, betting limits, and rake</CardTitle>
+          <CardTitle>রাউন্ডের সময়, বেটের সীমা ও রেক</CardTitle>
           <CardDescription>
-            Round phase durations are shown in seconds. Rake is stored in basis
-            points (500 = 5.00%).
+            সময়গুলো সেকেন্ডে। রেক bps-এ (৫০০ = ৫%)।
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
@@ -296,7 +296,7 @@ export function TeenPattiConfigEditor({
             ),
           )}
           <div className="space-y-2">
-            <Label htmlFor="rake_bps">Rake (basis points)</Label>
+            <Label htmlFor="rake_bps">রেক (bps)</Label>
             <Input
               id="rake_bps"
               type="number"
@@ -309,11 +309,29 @@ export function TeenPattiConfigEditor({
               {Number.isFinite(values.rake_bps)
                 ? formatRakePercent(values.rake_bps)
                 : "0.00%"}{" "}
-              house take from the pot
+              পট থেকে কোম্পানির অংশ
+            </p>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="winner_payout_bps">জয়ী পেআউট (bps)</Label>
+            <Input
+              id="winner_payout_bps"
+              type="number"
+              min={10001}
+              max={30000}
+              step={100}
+              disabled={readOnly}
+              {...register("winner_payout_bps", { valueAsNumber: true })}
+            />
+            <p className="text-xs text-slate-500">
+              {Number.isFinite(values.winner_payout_bps)
+                ? `${(values.winner_payout_bps / 10000).toFixed(2)}x`
+                : "2.00x"}{" "}
+              — জিতলে প্লেয়ার বেটের এত গুণ পাবে (20000 = 2x, সর্বোচ্চ 30000 = 3x)
             </p>
           </div>
           <div className="space-y-2 md:col-span-2 xl:col-span-4">
-            <Label htmlFor="notes">Internal notes</Label>
+            <Label htmlFor="notes">নিজেদের নোট</Label>
             <Textarea
               id="notes"
               rows={3}
@@ -326,10 +344,9 @@ export function TeenPattiConfigEditor({
 
       <Card>
         <CardHeader>
-          <CardTitle>Decks</CardTitle>
+          <CardTitle>ডেক</CardTitle>
           <CardDescription>
-            Teen Patti requires exactly three enabled decks. Highest hand wins
-            the pot minus rake.
+            তিন পাত্তিতে ঠিক তিনটি ডেক চালু থাকতে হবে। সবচেয়ে ভালো হাতের ডেক জেতে।
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 xl:grid-cols-3">
@@ -337,9 +354,9 @@ export function TeenPattiConfigEditor({
             <Card className="gap-4 bg-slate-50 py-4 shadow-none" key={field.id}>
               <CardHeader className="flex flex-row items-center justify-between px-4">
                 <div>
-                  <CardTitle className="text-base">Deck {index + 1}</CardTitle>
+                  <CardTitle className="text-base">ডেক {index + 1}</CardTitle>
                   <CardDescription>
-                    {values.options?.[index]?.code || "Unconfigured"}
+                    {values.options?.[index]?.code || "সেট করা হয়নি"}
                   </CardDescription>
                 </div>
                 <Controller
@@ -347,7 +364,7 @@ export function TeenPattiConfigEditor({
                   name={`options.${index}.is_enabled`}
                   render={({ field: enabled }) => (
                     <div className="flex items-center gap-2">
-                      <Label htmlFor={`deck-${index}-enabled`}>Enabled</Label>
+                      <Label htmlFor={`deck-${index}-enabled`}>চালু</Label>
                       <Switch
                         id={`deck-${index}-enabled`}
                         checked={enabled.value}
@@ -369,21 +386,21 @@ export function TeenPattiConfigEditor({
                 />
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
-                    <Label>Code</Label>
+                    <Label>কোড</Label>
                     <Input
                       disabled={readOnly}
                       {...register(`options.${index}.code`)}
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label>Name</Label>
+                    <Label>নাম</Label>
                     <Input
                       disabled={readOnly}
                       {...register(`options.${index}.name`)}
                     />
                   </div>
                   <div className="space-y-2 sm:col-span-2">
-                    <Label>Display order</Label>
+                    <Label>ক্রম</Label>
                     <Input
                       type="number"
                       disabled={readOnly}
@@ -402,10 +419,9 @@ export function TeenPattiConfigEditor({
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
-            <CardTitle>Chip presets</CardTitle>
+            <CardTitle>চিপের মান</CardTitle>
             <CardDescription>
-              These values update the chip selector on the player panel after
-              publication.
+              পাবলিশের পর প্লেয়ারের চিপ বাছাইয়ে এই মানগুলো দেখাবে।
             </CardDescription>
           </div>
           {!readOnly && (
@@ -421,7 +437,7 @@ export function TeenPattiConfigEditor({
                 })
               }
             >
-              <Plus /> Add chip
+              <Plus /> চিপ যোগ করুন
             </Button>
           )}
         </CardHeader>
@@ -432,7 +448,7 @@ export function TeenPattiConfigEditor({
               key={field.id}
             >
               <div className="space-y-2">
-                <Label>Amount</Label>
+                <Label>পরিমাণ</Label>
                 <Input
                   inputMode="numeric"
                   disabled={readOnly}
@@ -440,7 +456,7 @@ export function TeenPattiConfigEditor({
                 />
               </div>
               <div className="space-y-2">
-                <Label>Display order</Label>
+                <Label>ক্রম</Label>
                 <Input
                   type="number"
                   disabled={readOnly}
@@ -459,7 +475,7 @@ export function TeenPattiConfigEditor({
                       disabled={readOnly}
                       onCheckedChange={enabled.onChange}
                     />
-                    <Label>Enabled</Label>
+                    <Label>চালু</Label>
                   </div>
                 )}
               />
@@ -471,7 +487,7 @@ export function TeenPattiConfigEditor({
                   onClick={() => chipFields.remove(index)}
                 >
                   <Trash2 className="text-red-600" />
-                  <span className="sr-only">Remove chip</span>
+                  <span className="sr-only">চিপ সরান</span>
                 </Button>
               )}
             </div>
@@ -481,11 +497,11 @@ export function TeenPattiConfigEditor({
 
       <Card>
         <CardHeader>
-          <CardTitle>Validation preview</CardTitle>
+          <CardTitle>যাচাইয়ের ফলাফল</CardTitle>
           <CardDescription>
             {readOnly
-              ? "Rake and enabled decks for this configuration."
-              : "Verify deck setup and rake before saving."}
+              ? "এই কনফিগের রেক আর চালু ডেক।"
+              : "সেভের আগে ডেক আর রেক যাচাই করুন।"}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -493,18 +509,18 @@ export function TeenPattiConfigEditor({
             <>
               <div className="flex flex-wrap gap-2">
                 <Badge variant="outline">
-                  Rake: {formatRakePercent(preview.rake_bps)}
+                  রেক: {formatRakePercent(preview.rake_bps)}
                 </Badge>
                 <Badge variant="outline">
-                  Decks: {preview.decks.join(", ") || "None"}
+                  ডেক: {preview.decks.join(", ") || "নেই"}
                 </Badge>
                 <Badge variant={preview.valid ? "success" : "destructive"}>
-                  {preview.valid ? "Ready" : "Blocked"}
+                  {preview.valid ? "প্রস্তুত" : "আটকে আছে"}
                 </Badge>
               </div>
               {preview.failures.length > 0 && (
                 <Alert variant="destructive">
-                  <AlertTitle>Validation errors</AlertTitle>
+                  <AlertTitle>যাচাইয়ে ভুল</AlertTitle>
                   <AlertDescription>
                     <ul className="list-disc space-y-1 pl-4">
                       {preview.failures.map((failure) => (
@@ -520,8 +536,8 @@ export function TeenPattiConfigEditor({
           ) : (
             <p className="text-sm text-slate-500">
               {readOnly
-                ? "Validation preview is not available in read-only mode."
-                : "Run validation to confirm this configuration is ready."}
+                ? "শুধু দেখার মোডে যাচাই করা যায় না।"
+                : "কনফিগ প্রস্তুত কিনা দেখতে “যাচাই করুন” চাপুন।"}
             </p>
           )}
           {!readOnly && (
@@ -535,7 +551,7 @@ export function TeenPattiConfigEditor({
                     void validate(sanitizeTeenPattiAdminConfigPayload(values))
                   }
                 >
-                  <CheckCircle2 /> Validate
+                  <CheckCircle2 /> যাচাই করুন
                 </Button>
                 <Button disabled={isSubmitting}>
                   {isSubmitting ? (

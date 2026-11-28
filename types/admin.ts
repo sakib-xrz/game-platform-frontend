@@ -137,6 +137,7 @@ export type TeenPattiAdminConfigVersion = {
   max_single_bet: string;
   max_round_bet: string;
   rake_bps: number;
+  winner_payout_bps?: number;
   created_by: string | null;
   notes: string | null;
   created_at: string;
@@ -156,6 +157,8 @@ export type CreateTeenPattiAdminConfigInput = {
   max_single_bet: string;
   max_round_bet: string;
   rake_bps: number;
+  /** Winner payout in bps of stake (20000 = 2.00x). */
+  winner_payout_bps: number;
   notes?: string;
   options: TeenPattiAdminOption[];
   chip_values: AdminChipValue[];

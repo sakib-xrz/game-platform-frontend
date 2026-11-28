@@ -121,8 +121,8 @@ function openEditorForConfig(config: AdminConfigVersion): EditorState {
 }
 
 function saveLabel(config?: AdminConfigVersion) {
-  if (!config) return "Create draft";
-  return config.status === "published" ? "Save changes" : "Save draft";
+  if (!config) return "ড্রাফট তৈরি করুন";
+  return config.status === "published" ? "পরিবর্তন সেভ করুন" : "ড্রাফট সেভ করুন";
 }
 
 export function GreedyAdminPanel() {
@@ -166,7 +166,7 @@ export function GreedyAdminPanel() {
       next === "resume" ? adminClient.resume() : adminClient.pause(),
     onSuccess: async (_data, next) => {
       toast.success(
-        next === "resume" ? "Greedy resumed" : "Greedy paused safely",
+        next === "resume" ? "Greedy আবার চালু হয়েছে" : "Greedy নিরাপদে বিরতিতে গেছে",
       );
       await refresh();
     },
@@ -180,8 +180,8 @@ export function GreedyAdminPanel() {
       const result = data as { approval_id?: string };
       toast.success(
         result?.approval_id
-          ? "Publish request submitted for approval"
-          : "Configuration published",
+          ? "পাবলিশের অনুরোধ অনুমোদনের জন্য পাঠানো হয়েছে"
+          : "কনফিগ পাবলিশ হয়েছে",
       );
       setPublishTarget(null);
       await refresh();
@@ -198,10 +198,10 @@ export function GreedyAdminPanel() {
       decision: "approve" | "reject";
     }) =>
       decision === "approve"
-        ? adminClient.approve(approval.id, "Reviewed from Manage Greedy")
-        : adminClient.reject(approval.id, "Rejected from Manage Greedy"),
+        ? adminClient.approve(approval.id, "Greedy পরিচালনা থেকে অনুমোদিত")
+        : adminClient.reject(approval.id, "Greedy পরিচালনা থেকে বাতিল"),
     onSuccess: async (_data, variables) => {
-      toast.success(`Publish request ${variables.decision}d`);
+      toast.success(`${variables.decision === "approve" ? "অনুমোদন দেওয়া হয়েছে" : "অনুরোধ বাতিল হয়েছে"}`);
       await refresh();
     },
     onError: (reason) =>
@@ -210,7 +210,7 @@ export function GreedyAdminPanel() {
   const applyApproved = useMutation({
     mutationFn: adminClient.publishApproved,
     onSuccess: async () => {
-      toast.success("Approved Greedy configuration is now live");
+      toast.success("অনুমোদিত Greedy কনফিগ এখন চালু");
       await refresh();
     },
     onError: (reason) =>
@@ -223,10 +223,10 @@ export function GreedyAdminPanel() {
     else await adminClient.updateConfig(editor.config.id, payload);
     toast.success(
       editor.mode === "create"
-        ? "Configuration draft created"
+        ? "কনফিগ ড্রাফট তৈরি হয়েছে"
         : editor.config.status === "published"
-          ? "Configuration updated"
-          : "Configuration draft updated",
+          ? "কনফিগ আপডেট হয়েছে"
+          : "কনফিগ ড্রাফট আপডেট হয়েছে",
     );
     setEditor(null);
     await refresh();
@@ -240,14 +240,14 @@ export function GreedyAdminPanel() {
     : "closed";
   const editorTitle =
     editor?.mode === "create"
-      ? "Create Greedy configuration"
-      : `Manage version ${editingConfig?.version}`;
+      ? "নতুন Greedy কনফিগ"
+      : `ভার্সন ${editingConfig?.version} সম্পাদনা`;
   const editorDescription =
     editor?.mode === "create"
-      ? "Configure timing, bet limits, options, and chips. Save as a draft, then submit for approval."
+      ? "সময়, বেটের সীমা, অপশন আর চিপ ঠিক করুন। ড্রাফট সেভ করে তারপর অনুমোদনের জন্য পাঠান।"
       : editingConfig?.status === "published"
-        ? "Edit timing, bet limits, options, and chips. Changes apply to this live version immediately."
-        : "Edit timing, bet limits, options, and chips. Save as a draft, then submit for approval.";
+        ? "সময়, বেটের সীমা, অপশন আর চিপ বদলান। সেভ করলেই এই চালু ভার্সনে সাথে সাথে কার্যকর হবে।"
+        : "সময়, বেটের সীমা, অপশন আর চিপ বদলান। ড্রাফট সেভ করে তারপর অনুমোদনের জন্য পাঠান।";
 
   if (runtime.isLoading || configs.isLoading)
     return (
@@ -258,7 +258,7 @@ export function GreedyAdminPanel() {
   if (runtime.isError || configs.isError)
     return (
       <Alert variant="destructive">
-        <AlertTitle>Greedy administration is unavailable</AlertTitle>
+        <AlertTitle>Greedy পরিচালনা এখন পাওয়া যাচ্ছে না</AlertTitle>
         <AlertDescription>
           {(runtime.error || configs.error)?.message || "সার্ভারে সংযোগ পাওয়া যায়নি।"}
         </AlertDescription>
@@ -270,34 +270,32 @@ export function GreedyAdminPanel() {
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div>
           <p className="text-sm font-medium text-slate-500">
-            Game administration
+            গেম পরিচালনা
           </p>
           <h1 className="mt-1 text-3xl font-bold tracking-tight">
-            Manage Greedy
+            Greedy পরিচালনা
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-500">
-            Control the runtime and publish versioned settings. The player
-            snapshot automatically receives the newly published configuration.
+            গেম চালু/বিরতি করুন আর নতুন সেটিং পাবলিশ করুন। পাবলিশ হলে প্লেয়াররা স্বয়ংক্রিয়ভাবে নতুন সেটিং পায়।
           </p>
         </div>
         <Button variant="outline" onClick={() => void refresh()}>
-          <RefreshCw /> Refresh
+          <RefreshCw /> রিফ্রেশ
         </Button>
       </div>
       {!canManage && (
         <Alert variant="warning">
           <ShieldCheck />
-          <AlertTitle>Read-only access</AlertTitle>
+          <AlertTitle>শুধু দেখার অনুমতি</AlertTitle>
           <AlertDescription>
-            Your admin role can inspect Greedy configuration but cannot change
-            runtime or settings.
+            আপনার ভূমিকায় Greedy-এর সেটিং দেখা যাবে, কিন্তু বদলানো যাবে না।
           </AlertDescription>
         </Alert>
       )}
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader>
-            <CardDescription>Runtime status</CardDescription>
+            <CardDescription>গেমের অবস্থা</CardDescription>
             <CardTitle className="flex items-center gap-2 text-2xl capitalize">
               <Badge variant={statusVariant(runtime.data?.status || "unknown")}>
                 {runtime.data?.status || "unknown"}
@@ -307,20 +305,20 @@ export function GreedyAdminPanel() {
         </Card>
         <Card>
           <CardHeader>
-            <CardDescription>Active configuration</CardDescription>
+            <CardDescription>চালু কনফিগ</CardDescription>
             <CardTitle className="text-2xl">
               {runtime.data?.active_config_version?.version
-                ? `Version ${runtime.data.active_config_version.version}`
-                : "Not published"}
+                ? `ভার্সন ${runtime.data.active_config_version.version}`
+                : "পাবলিশ হয়নি"}
             </CardTitle>
           </CardHeader>
         </Card>
         <Card>
           <CardHeader>
-            <CardDescription>Current round</CardDescription>
+            <CardDescription>চলতি রাউন্ড</CardDescription>
             <CardTitle className="truncate text-base">
               {runtime.data?.current_round?.status?.replaceAll("_", " ") ||
-                "No active round"}
+                "কোনো রাউন্ড চলছে না"}
             </CardTitle>
           </CardHeader>
         </Card>
@@ -328,10 +326,9 @@ export function GreedyAdminPanel() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
-            <CardTitle>Runtime controls</CardTitle>
+            <CardTitle>চালু / বিরতি</CardTitle>
             <CardDescription>
-              Pause finishes the active round safely; resume starts/continues
-              round creation.
+              বিরতি দিলে চলতি রাউন্ড নিরাপদে শেষ হয়, নতুন রাউন্ড শুরু হয় না। চালু করলে আবার রাউন্ড শুরু হয়।
             </CardDescription>
           </div>
           <div className="flex gap-2">
@@ -344,7 +341,7 @@ export function GreedyAdminPanel() {
               }
               onClick={() => action.mutate("pause")}
             >
-              <Pause /> Pause
+              <Pause /> বিরতি দিন
             </Button>
             <Button
               disabled={
@@ -354,7 +351,7 @@ export function GreedyAdminPanel() {
               }
               onClick={() => action.mutate("resume")}
             >
-              <Play /> Resume
+              <Play /> চালু করুন
             </Button>
           </div>
         </CardHeader>
@@ -362,9 +359,9 @@ export function GreedyAdminPanel() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
-            <CardTitle>Configuration versions</CardTitle>
+            <CardTitle>কনফিগ ভার্সনসমূহ</CardTitle>
             <CardDescription>
-              Create, manage, clone and publish complete Greedy configurations.
+              Greedy-এর কনফিগ তৈরি, সম্পাদনা, কপি আর পাবলিশ করুন।
             </CardDescription>
           </div>
           {/* <Button
@@ -373,19 +370,19 @@ export function GreedyAdminPanel() {
               setEditor({ mode: "create", initial: newConfigDefaults })
             }
           >
-            <Plus /> New configuration
+            <Plus /> নতুন কনফিগ
           </Button> */}
         </CardHeader>
         <CardContent>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Version</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Timing</TableHead>
-                <TableHead>Bet limits</TableHead>
-                <TableHead>Options / chips</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>ভার্সন</TableHead>
+                <TableHead>অবস্থা</TableHead>
+                <TableHead>সময়</TableHead>
+                <TableHead>বেটের সীমা</TableHead>
+                <TableHead>অপশন / চিপ</TableHead>
+                <TableHead className="text-right">কাজ</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -442,7 +439,7 @@ export function GreedyAdminPanel() {
                         variant="outline"
                         onClick={() => setEditor(openEditorForConfig(config))}
                       >
-                        <Settings2 /> Manage
+                        <Settings2 /> সম্পাদনা
                       </Button>
                       {config.status === "draft" && (
                         <Button
@@ -450,7 +447,7 @@ export function GreedyAdminPanel() {
                           disabled={!canManage || publish.isPending}
                           onClick={() => setPublishTarget(config)}
                         >
-                          <Rocket /> Publish
+                          <Rocket /> পাবলিশ
                         </Button>
                       )}
                     </div>
@@ -463,10 +460,9 @@ export function GreedyAdminPanel() {
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>Greedy publish approvals</CardTitle>
+          <CardTitle>Greedy পাবলিশ অনুমোদন</CardTitle>
           <CardDescription>
-            Publication requires review by another eligible administrator. The
-            requester can apply an approved request from this page.
+            পাবলিশ করতে আরেকজন যোগ্য অ্যাডমিনের অনুমোদন লাগে। অনুমোদনের পর অনুরোধকারী এখান থেকে চালু করতে পারেন।
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -474,10 +470,10 @@ export function GreedyAdminPanel() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Request</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Expires</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
+                  <TableHead>অনুরোধ</TableHead>
+                  <TableHead>অবস্থা</TableHead>
+                  <TableHead>মেয়াদ</TableHead>
+                  <TableHead className="text-right">কাজ</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -520,7 +516,7 @@ export function GreedyAdminPanel() {
                                   })
                                 }
                               >
-                                Reject
+                                বাতিল
                               </Button>
                               <Button
                                 size="sm"
@@ -532,7 +528,7 @@ export function GreedyAdminPanel() {
                                   })
                                 }
                               >
-                                Approve
+                                অনুমোদন
                               </Button>
                             </>
                           )}
@@ -542,12 +538,12 @@ export function GreedyAdminPanel() {
                               disabled={applyApproved.isPending}
                               onClick={() => applyApproved.mutate(approval.id)}
                             >
-                              <Rocket /> Apply live
+                              <Rocket /> চালু করুন
                             </Button>
                           )}
                           {approval.status === "pending" && requestedByMe && (
                             <span className="text-xs text-slate-500">
-                              Waiting for another admin
+                              আরেকজন অ্যাডমিনের অপেক্ষায়
                             </span>
                           )}
                         </div>
@@ -559,7 +555,7 @@ export function GreedyAdminPanel() {
             </Table>
           ) : (
             <p className="text-sm text-slate-500">
-              No Greedy publish approval requests are visible to this account.
+              কোনো Greedy পাবলিশ অনুরোধ নেই।
             </p>
           )}
         </CardContent>
@@ -607,14 +603,12 @@ export function GreedyAdminPanel() {
               Publish configuration v{publishTarget?.version}
             </DialogTitle>
             <DialogDescription>
-              This submits the complete draft for independent approval. Once
-              approved and applied, the Greedy user panel updates from its
-              authoritative snapshot.
+              পুরো ড্রাফটটি অনুমোদনের জন্য পাঠানো হবে। অনুমোদিত হয়ে চালু হলে প্লেয়ারদের Greedy-তে নতুন সেটিং দেখাবে।
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPublishTarget(null)}>
-              Cancel
+              বাতিল
             </Button>
             <Button
               disabled={publish.isPending}

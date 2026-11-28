@@ -19,6 +19,7 @@ export function sanitizeTeenPattiAdminConfigPayload(
     max_single_bet: numericString(input.max_single_bet),
     max_round_bet: numericString(input.max_round_bet),
     rake_bps: Math.round(Number(input.rake_bps)),
+    winner_payout_bps: Number.isFinite(Number(input.winner_payout_bps)) ? Math.round(Number(input.winner_payout_bps)) : 20000,
     options: input.options.map((option) => ({
       ...option,
       asset_id: nullableString(option.asset_id ?? undefined),
