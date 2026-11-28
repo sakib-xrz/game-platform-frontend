@@ -54,7 +54,7 @@ export function ConfirmDialog({ trigger, title, description, confirmLabel, confi
 export function AdminSelect({ value, onValueChange, label, options, disabled }: { value: string; onValueChange: (value: string) => void; label: string; options: Array<{ value: string; label: string }>; disabled?: boolean }) {
   return <Select.Root value={value} onValueChange={onValueChange} disabled={disabled}>
     <Select.Trigger className="admin-select-trigger" aria-label={label}><Select.Value /><Select.Icon><ChevronDown /></Select.Icon></Select.Trigger>
-    <Select.Portal><Select.Content className="admin-select-content" position="popper" sideOffset={6}><Select.Viewport>{options.map((option) => <Select.Item className="admin-select-item" value={option.value} key={option.value}><Select.ItemText>{option.label}</Select.ItemText><Select.ItemIndicator><Check /></Select.ItemIndicator></Select.Item>)}</Select.Viewport></Select.Content></Select.Portal>
+    <Select.Portal><Select.Content className="admin-select-content" position="popper" sideOffset={6}><Select.Viewport>{options.map((option) => <Select.Item className="admin-select-item" value={option.value} key={option.value}><Select.ItemText>{option.label}</Select.ItemText><Select.ItemIndicator className="admin-select-item__check"><Check /></Select.ItemIndicator></Select.Item>)}</Select.Viewport></Select.Content></Select.Portal>
   </Select.Root>;
 }
 

@@ -3662,7 +3662,8 @@ a:focus-visible {
   background: #edf3fc;
   color: #1b3157;
 }
-.admin-select-item > span:last-child {
+/* Only the check mark is pinned right; the text always stays left-aligned. */
+.admin-select-item__check {
   position: absolute;
   right: 9px;
   display: grid;
