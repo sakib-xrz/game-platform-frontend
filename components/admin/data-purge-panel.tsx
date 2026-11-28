@@ -6,7 +6,7 @@ import { useMutation } from "@tanstack/react-query";
 import { AlertTriangle, ArrowRight, Loader2, Search, ShieldAlert, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAdminIdentity } from "@/components/admin/admin-gate";
-import { AdminErrorAlert } from "@/components/admin/admin-ui";
+import { AdminErrorAlert, ConfirmDialog } from "@/components/admin/admin-ui";
 import { ROUND_STATUS_BN } from "@/components/admin/game/shared";
 import { Coins, EmptyState, PageHeader, ResponsiveTable, Section } from "@/components/admin/ui";
 import { Textarea } from "@/components/ui/textarea";
@@ -44,11 +44,10 @@ function PurgeForm() {
   const [id, setId] = useState(params.get("id") ?? "");
   const [mode, setMode] = useState<DataPurgeMode>("reverse_coins");
   const [reason, setReason] = useState("");
-  const [confirmId, setConfirmId] = useState("");
 
   const preview = useMutation({ mutationFn: () => adminClient.dataPurge.preview(kind, id.trim()) });
   const execute = useMutation({
-    mutationFn: () => adminClient.dataPurge.execute({ kind, id: id.trim(), mode, confirm_id: confirmId.trim(), reason: reason.trim() }),
+    mutationFn: () => adminClient.dataPurge.execute({ kind, id: id.trim(), mode, reason: reason.trim() }),
     onSuccess: (result) => {
       toast.success(result.kind === "round" ? `রাউন্ড #${result.round_number} মুছে ফেলা হয়েছে` : "বেট মুছে ফেলা হয়েছে", {
         description:
@@ -60,7 +59,6 @@ function PurgeForm() {
       });
       preview.reset();
       setId("");
-      setConfirmId("");
       setReason("");
     },
     onError: (error) => notifyAdminError(error, "মোছা যায়নি"),
@@ -76,7 +74,7 @@ function PurgeForm() {
   const data = preview.data;
   const stale = data && (data.target_id !== id.trim() || data.kind !== kind);
   const blocked = mode === "reverse_coins" && (data?.blocked_players.length ?? 0) > 0;
-  const canDelete = Boolean(data && !stale && data.ready && !blocked && reason.trim().length >= 3 && confirmId.trim() === id.trim() && !execute.isPending);
+  const canDelete = Boolean(data && !stale && data.ready && !blocked && reason.trim().length >= 3 && !execute.isPending);
 
   return (
     <div className="grid gap-6 xl:grid-cols-[400px_minmax(0,1fr)]">
@@ -207,20 +205,19 @@ function PurgeForm() {
                   <span className="mb-1 block font-medium">কারণ</span>
                   <Textarea value={reason} onChange={(event) => setReason(event.target.value)} rows={2} placeholder="যেমন: টেস্ট অ্যাকাউন্টের বেট" className="bg-white text-base" />
                 </label>
-                <label className="block">
-                  <span className="mb-1 block font-medium">নিশ্চিত করতে আইডিটা আবার লিখুন</span>
-                  <input value={confirmId} onChange={(event) => setConfirmId(event.target.value)} placeholder={id.trim()} className="h-11 w-full rounded-lg border border-line bg-white px-3 font-mono text-sm" spellCheck={false} autoComplete="off" onPaste={(event) => event.preventDefault()} />
-                  <span className="mt-1 block text-xs text-muted">ভুল করে মোছা ঠেকাতে এখানে পেস্ট করা যাবে না।</span>
-                </label>
-                <button
-                  type="button"
-                  disabled={!canDelete}
-                  onClick={() => execute.mutate()}
-                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-loss font-medium text-white disabled:opacity-40 sm:w-auto sm:px-6"
-                >
-                  {execute.isPending ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
-                  {mode === "reverse_coins" ? "ব্যালান্স উল্টে স্থায়ীভাবে মুছুন" : "স্থায়ীভাবে মুছুন"}
-                </button>
+                <ConfirmDialog
+                  destructive
+                  title={data.kind === "round" ? `রাউন্ড #${data.round_number} মুছবেন?` : "এই বেটটা মুছবেন?"}
+                  description={mode === "reverse_coins" ? "প্লেয়ারদের ব্যালান্স উল্টে দিয়ে রেকর্ড স্থায়ীভাবে মুছে যাবে। এটা ফেরানো যাবে না।" : "রেকর্ড স্থায়ীভাবে মুছে যাবে, ব্যালান্স বদলাবে না। এটা ফেরানো যাবে না।"}
+                  confirmLabel="হ্যাঁ, মুছুন"
+                  onConfirm={() => execute.mutateAsync().catch(() => undefined)}
+                  trigger={
+                    <button type="button" disabled={!canDelete} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-loss font-medium text-white disabled:opacity-40 sm:w-auto sm:px-6">
+                      {execute.isPending ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+                      {mode === "reverse_coins" ? "ব্যালান্স উল্টে স্থায়ীভাবে মুছুন" : "স্থায়ীভাবে মুছুন"}
+                    </button>
+                  }
+                />
               </div>
             </Section>
           </>

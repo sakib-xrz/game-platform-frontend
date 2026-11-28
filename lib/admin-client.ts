@@ -324,7 +324,7 @@ export const adminClient = {
   dataPurge: {
     preview: (kind: import("@/types/admin").DataPurgeKind, id: string) =>
       adminFetch<import("@/types/admin").DataPurgePreview>("/data-purge/preview", { method: "POST", body: JSON.stringify({ kind, id }) }),
-    execute: (payload: { kind: import("@/types/admin").DataPurgeKind; id: string; mode: import("@/types/admin").DataPurgeMode; confirm_id: string; reason: string }) =>
+    execute: (payload: { kind: import("@/types/admin").DataPurgeKind; id: string; mode: import("@/types/admin").DataPurgeMode; reason: string }) =>
       adminFetch<import("@/types/admin").DataPurgeResult>("/data-purge/execute", { method: "POST", body: JSON.stringify(payload) }),
   },
   houseProfit: {
