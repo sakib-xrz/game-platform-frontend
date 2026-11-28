@@ -12,7 +12,7 @@ import { EmptyState, Section, SkeletonBlock } from "@/components/admin/ui";
 import { adminClient } from "@/lib/admin-client";
 import { notifyAdminError } from "@/lib/admin-error-notify";
 import { formatCoins, formatDateTime, formatRelative } from "@/lib/admin-format";
-import { isApprovalExempt, permissionsFor } from "@/lib/admin-permissions";
+import { isGameApprovalExempt, permissionsFor } from "@/lib/admin-permissions";
 import { cn } from "@/lib/utils";
 import type { AdminApproval } from "@/types/admin";
 import type { AnyConfig, GameDescriptor } from "./descriptors";
@@ -23,7 +23,7 @@ export function SettingsTab({ game, activeConfigId }: { game: GameDescriptor; ac
   const can = permissionsFor(identity.role);
   const canEdit = can["game.config.draft.create"];
   const canPublish = can["game.config.publish"];
-  const instant = isApprovalExempt(identity.role);
+  const instant = isGameApprovalExempt(identity.role);
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<AnyConfig | null>(null);
   const [publishing, setPublishing] = useState<AnyConfig | null>(null);

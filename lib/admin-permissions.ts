@@ -34,6 +34,7 @@ const GAME_OPERATOR_PERMISSIONS = [
   "game.config.draft.create",
   "game.config.publish",
   "game.runtime.control",
+  "house_profit.manage",
   "round.read",
   "round.cancel",
   "asset.manage",
@@ -110,6 +111,11 @@ export function roleLabel(role: AdminRole): string {
 /** Super admins act immediately: no second-admin approval (mirrors the backend). */
 export function isApprovalExempt(role?: AdminRole | null): boolean {
   return role === "dev_super_admin" || role === "super_admin";
+}
+
+/** Game and profit/loss changes apply immediately for super admins and game operators (mirrors the backend). */
+export function isGameApprovalExempt(role?: AdminRole | null): boolean {
+  return isApprovalExempt(role) || role === "game_operator";
 }
 
 /** Every permission the role holds, as a quick lookup for hiding UI the admin cannot use. */

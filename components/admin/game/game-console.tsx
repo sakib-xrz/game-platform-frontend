@@ -12,7 +12,7 @@ import { PageHeader, PageSkeleton, ProfitLoss, StatCard, UrlTabs, type TabItem }
 import { adminClient } from "@/lib/admin-client";
 import { notifyAdminError } from "@/lib/admin-error-notify";
 import { formatCoins, formatPct } from "@/lib/admin-format";
-import { isApprovalExempt, permissionsFor } from "@/lib/admin-permissions";
+import { isGameApprovalExempt, permissionsFor } from "@/lib/admin-permissions";
 import { cn } from "@/lib/utils";
 import type { GameSlug } from "@/types/admin";
 import { GAME_DESCRIPTORS } from "./descriptors";
@@ -142,7 +142,7 @@ export function GameConsole({ slug }: { slug: GameSlug }) {
             <DialogTitle>রাউন্ড #{round?.round_number} বাতিল করবেন?</DialogTitle>
             <DialogDescription>
               এই রাউন্ডের সব বেট প্লেয়ারদের ফেরত যাবে। ফলাফল প্রকাশের পরে বাতিল করা যায় না।
-              {!isApprovalExempt(identity.role) && " বেট বেশি হলে আরেকজন অ্যাডমিনের অনুমোদন লাগবে।"}
+              {!isGameApprovalExempt(identity.role) && " বেট বেশি হলে আরেকজন অ্যাডমিনের অনুমোদন লাগবে।"}
             </DialogDescription>
           </DialogHeader>
           <label htmlFor="cancel-reason" className="font-medium">কারণ</label>

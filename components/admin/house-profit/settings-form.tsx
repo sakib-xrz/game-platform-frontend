@@ -13,7 +13,7 @@ import { SkeletonBlock } from "@/components/admin/ui";
 import { adminClient } from "@/lib/admin-client";
 import { adminFieldErrors, notifyAdminError } from "@/lib/admin-error-notify";
 import { formatCoins, formatDateTime } from "@/lib/admin-format";
-import { hasAdminPermission, isApprovalExempt } from "@/lib/admin-permissions";
+import { hasAdminPermission, isGameApprovalExempt } from "@/lib/admin-permissions";
 import { BIG_WINS_OPTIONS_BN, PROFIT_FIELDS_BN, SOURCE_LABELS_BN, validateProfitSettings } from "@/lib/house-profit-labels";
 import { cn } from "@/lib/utils";
 import type { HouseProfitGameCode, HouseProfitSettings } from "@/types/admin";
@@ -36,7 +36,7 @@ export function SettingsForm({ game }: { game: HouseProfitGameCode }) {
   const identity = useAdminIdentity();
   const queryClient = useQueryClient();
   const canManage = hasAdminPermission(identity.role, "house_profit.manage");
-  const instant = isApprovalExempt(identity.role);
+  const instant = isGameApprovalExempt(identity.role);
   const [form, setForm] = useState<HouseProfitSettings | null>(null);
   const [reason, setReason] = useState("");
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
