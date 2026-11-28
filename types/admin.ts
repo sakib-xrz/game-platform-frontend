@@ -785,3 +785,48 @@ export type AdminOpsAlert = {
   first_seen_at: string;
   last_seen_at: string;
 };
+
+export type DataPurgeKind = "round" | "bet";
+export type DataPurgeMode = "records_only" | "reverse_coins";
+
+export type DataPurgePreview = {
+  kind: DataPurgeKind;
+  target_id: string;
+  game: string;
+  game_name: string;
+  round_id: string;
+  round_number: string;
+  round_status: string;
+  round_started_at: string;
+  bet_count: number;
+  bot_bet_count: number;
+  totals: { stake: string; payout: string; refund: string; company_profit: string };
+  players: Array<{
+    user_id: string;
+    display_name: string | null;
+    external_user_id: string | null;
+    app_name: string | null;
+    bets: number;
+    stake: string;
+    payout: string;
+    refund: string;
+    /** Coins the player gets (+) or gives back (−) when coins are reversed. */
+    reversal: string;
+    balance: string;
+    balance_after_reversal: string;
+  }>;
+  blocked_players: string[];
+  /** False while dashboard totals have not yet counted these records. */
+  ready: boolean;
+};
+
+export type DataPurgeResult = {
+  status: "deleted";
+  kind: DataPurgeKind;
+  target_id: string;
+  game: string;
+  round_number: string;
+  bet_count: number;
+  reversed_players: number;
+  host_pending: number;
+};

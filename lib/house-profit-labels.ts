@@ -9,10 +9,16 @@ import type {
 
 export const GAME_NAMES_BN: Record<HouseProfitGameCode, string> = {
   default: "সব গেমের ডিফল্ট",
-  greedy: "Greedy",
-  "greedy-classic": "Monkey Wheel (Greedy Classic)",
-  "lucky-77": "Lucky 77",
+  greedy: "গ্রিডি",
+  "greedy-classic": "মাঙ্কি হুইল",
+  "lucky-77": "লাকি 77",
   "teen-patti": "তিন পাত্তি",
+};
+
+/** Bangla game name for any game code the backend sends (GREEDY, greedy-classic, lucky_77…). */
+export const gameNameBn = (code: string | null | undefined, fallback = ""): string => {
+  const key = (code ?? "").toLowerCase().replaceAll("_", "-");
+  return key in GAME_NAMES_BN && key !== "default" ? GAME_NAMES_BN[key as HouseProfitGameCode] : fallback || (code ?? "");
 };
 
 export const GAME_CODES: HouseProfitGameCode[] = ["default", "greedy", "greedy-classic", "lucky-77", "teen-patti"];

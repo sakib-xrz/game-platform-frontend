@@ -321,6 +321,12 @@ export const adminClient = {
       adminFetch<{ status?: string; approval_id?: string; round_id?: string; exposure?: string; expires_at?: string }>(`/${slug}/cancel-current-round`, { method: "POST", body: JSON.stringify({ reason, ...(approvalId ? { approval_id: approvalId } : {}) }) }),
     player: (userId: string) => adminFetch<import("@/types/admin").AdminPlayerSummary>(`/${slug}/users/${encodeURIComponent(userId)}`),
   }),
+  dataPurge: {
+    preview: (kind: import("@/types/admin").DataPurgeKind, id: string) =>
+      adminFetch<import("@/types/admin").DataPurgePreview>("/data-purge/preview", { method: "POST", body: JSON.stringify({ kind, id }) }),
+    execute: (payload: { kind: import("@/types/admin").DataPurgeKind; id: string; mode: import("@/types/admin").DataPurgeMode; confirm_id: string; reason: string }) =>
+      adminFetch<import("@/types/admin").DataPurgeResult>("/data-purge/execute", { method: "POST", body: JSON.stringify(payload) }),
+  },
   houseProfit: {
     overview: (period: import("@/types/admin").HouseProfitPeriod = "daily") =>
       adminFetch<import("@/types/admin").HouseProfitOverview>(`/house-profit/overview?period=${encodeURIComponent(period)}`),

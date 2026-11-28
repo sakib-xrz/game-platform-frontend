@@ -1,5 +1,6 @@
 "use client";
 
+import { gameNameBn } from "@/lib/house-profit-labels";
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
@@ -121,7 +122,7 @@ export function Dashboard() {
             loading={overview.isLoading}
             empty={<EmptyState title="এই সময়ে কোনো গেমে বেট হয়নি" />}
             columns={[
-              { key: "game", header: "গেম", primary: true, cell: (row) => (row.game_code === "TEEN_PATTI" ? "তিন পাত্তি" : row.game_name) },
+              { key: "game", header: "গেম", primary: true, cell: (row) => gameNameBn(row.game_code, row.game_name) },
               { key: "bets", header: "বেট", align: "right", cell: (row) => <Coins value={row.accepted_stake} /> },
               { key: "payout", header: "প্লেয়ারকে ফেরত", align: "right", cell: (row) => <Coins value={row.payout} /> },
               { key: "profit", header: "কোম্পানির লাভ/লস", align: "right", cell: (row) => <ProfitLoss value={row.profit} /> },

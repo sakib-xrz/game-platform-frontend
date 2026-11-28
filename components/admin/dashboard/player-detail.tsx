@@ -1,10 +1,15 @@
 "use client";
 
+import { gameNameBn } from "@/lib/house-profit-labels";
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AdminErrorAlert } from "@/components/admin/admin-ui";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Coins, EmptyState, LedgerEquation, ProfitLoss, ResponsiveTable, SkeletonBlock } from "@/components/admin/ui";
+import Link from "next/link";
+import { Trash2 } from "lucide-react";
+import { useAdminIdentity } from "@/components/admin/admin-gate";
+import { Coins, CopyId, EmptyState, LedgerEquation, ProfitLoss, ResponsiveTable, SkeletonBlock } from "@/components/admin/ui";
+import { hasAdminPermission } from "@/lib/admin-permissions";
 import { adminClient } from "@/lib/admin-client";
 import { formatCount, formatDateTime } from "@/lib/admin-format";
 import type { AnalyticsUserRow } from "@/types/admin";
@@ -14,6 +19,7 @@ const OUTCOME_BN: Record<string, string> = { win: "জিতেছে", loss: "�
 
 /** One player's betting story for the period, from the company's side. */
 export function PlayerDetailSheet({ player, period, onClose }: { player: AnalyticsUserRow | null; period: Period; onClose: () => void }) {
+  const canPurge = hasAdminPermission(useAdminIdentity().role, "data.purge");
   const [page, setPage] = useState(1);
   const userId = player?.platform_user_id ?? "";
   const detail = useQuery({
@@ -56,7 +62,7 @@ export function PlayerDetailSheet({ player, period, onClose }: { player: Analyti
                     rows={data.by_game}
                     rowKey={(row) => row.game_code}
                     columns={[
-                      { key: "game", header: "গেম", primary: true, cell: (row) => row.game_name },
+                      { key: "game", header: "গেম", primary: true, cell: (row) => gameNameBn(row.game_code, row.game_name) },
                       { key: "count", header: "বেট সংখ্যা", align: "right", cell: (row) => formatCount(row.bet_count) },
                       { key: "bet", header: "বেট", align: "right", cell: (row) => <Coins value={row.bet_total} /> },
                       { key: "profit", header: "কোম্পানির লাভ/লস", align: "right", cell: (row) => <ProfitLoss value={row.company_profit} /> },
@@ -72,11 +78,26 @@ export function PlayerDetailSheet({ player, period, onClose }: { player: Analyti
                   rowKey={(row) => row.bet_id}
                   empty={<EmptyState title="এই সময়ে কোনো বেট নেই" />}
                   columns={[
-                    { key: "when", header: "কখন", primary: true, cell: (row) => <span className="text-sm">{formatDateTime(row.created_at)} · {row.game_name}</span> },
+                    { key: "when", header: "কখন", primary: true, cell: (row) => <span className="text-sm">{formatDateTime(row.created_at)} · {gameNameBn(row.game_code, row.game_name)}</span> },
                     { key: "pick", header: "বাছাই", cell: (row) => row.option_name },
                     { key: "bet", header: "বেট", align: "right", cell: (row) => <Coins value={row.amount} short={false} /> },
                     { key: "result", header: "ফলাফল", cell: (row) => (row.outcome ? OUTCOME_BN[row.outcome] ?? row.outcome : "চলছে") },
                     { key: "payout", header: "পেয়েছে", align: "right", cell: (row) => <Coins value={row.payout_amount} short={false} /> },
+                    {
+                      key: "ids",
+                      header: "আইডি",
+                      cell: (row) => (
+                        <span className="flex flex-wrap items-center gap-1">
+                          <CopyId id={row.bet_id} label="বেট" />
+                          <CopyId id={row.round_id} label="রাউন্ড" />
+                          {canPurge && (
+                            <Link href={`/admin/data-purge?kind=bet&id=${encodeURIComponent(row.bet_id)}`} onClick={(event) => event.stopPropagation()} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-loss hover:bg-loss-soft" aria-label="এই বেট মুছুন">
+                              <Trash2 className="size-3" /> মুছুন
+                            </Link>
+                          )}
+                        </span>
+                      ),
+                    },
                   ]}
                 />
                 {data.game_records.total > 20 && (

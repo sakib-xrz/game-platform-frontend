@@ -6,3 +6,4 @@ export { LedgerEquation, type LedgerTerm } from "./ledger-equation";
 export { ResponsiveTable, type Column } from "./responsive-table";
 export { UrlTabs, type TabItem } from "./url-tabs";
 export { ExplainPanel, type ExplainStep } from "./explain-panel";
+export { CopyId } from "./copy-id";

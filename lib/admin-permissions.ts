@@ -22,6 +22,7 @@ export const ADMIN_PERMISSIONS = [
   "platform.app.read",
   "platform.app.manage",
   "platform.user.read",
+  "data.purge",
 ] as const;
 
 export type AdminPermission = (typeof ADMIN_PERMISSIONS)[number];

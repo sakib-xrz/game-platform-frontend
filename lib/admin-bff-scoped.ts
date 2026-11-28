@@ -61,6 +61,9 @@ export const PLAYER_RISK_ROUTES: Route[] = [
   { method: "POST", pattern: /^[^/]{1,200}\/reset$/ },
 ];
 
+/** Super-admin data purge: preview first, then execute. */
+export const DATA_PURGE_ROUTES: Route[] = [{ method: "POST", pattern: /^(preview|execute)$/ }];
+
 /** Game operations endpoints shared by every game (rounds, alerts, audit, availability, cancel). */
 export const GAME_OPS_ROUTES: Route[] = [
   { method: "GET", pattern: /^overview$/ },
