@@ -1,5 +1,19 @@
 @import "tailwindcss";
 
+/* Admin console palette (used only under /admin). */
+@theme {
+  --color-navy: #13233a;
+  --color-paper: #f5f7fa;
+  --color-line: #dce2ea;
+  --color-ledger: #0e7c5a;
+  --color-ledger-soft: #e3f3ec;
+  --color-loss: #c2362f;
+  --color-loss-soft: #fbe9e7;
+  --color-coin: #b7791f;
+  --color-coin-soft: #fbf1dc;
+  --color-muted: #5b6b80;
+}
+
 :root {
   --ink: #18233b;
   --cream: #fff7d6;
@@ -8869,5 +8883,27 @@ body:has(.game-select-page) {
 
   .dashboard-ranking {
     height: 12.8cqw;
+  }
+}
+
+/* ---- Admin console base ---- */
+.admin-console {
+  font-family: var(--font-admin), "Hind Siliguri", "Noto Sans Bengali", system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  /* Same-width digits so coin columns line up. */
+  font-variant-numeric: tabular-nums;
+  color: var(--color-navy);
+}
+.admin-console :focus-visible {
+  outline: 2px solid var(--color-coin);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-console *,
+  .admin-console *::before,
+  .admin-console *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }
