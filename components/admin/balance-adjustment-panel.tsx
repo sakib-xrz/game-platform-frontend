@@ -77,6 +77,10 @@ export function BalanceAdjustmentPanel() {
     onSuccess: async (result) => {
       if (result.status === "pending_approval") {
         toast.success("অনুমোদনের জন্য পাঠানো হয়েছে", { description: "আরেকজন অ্যাডমিন অনুমোদন দিলে নিচে “চালু করুন” চাপুন।" });
+      } else if (result.host_sync === "confirmed") {
+        toast.success("ব্যালান্স বদলানো হয়েছে", { description: `${result.host_app_name ?? "অ্যাপ"}-এর ওয়ালেটেও একই পরিমাণ বদলেছে — দুই জায়গায় মিল আছে।` });
+      } else if (result.host_sync === "pending") {
+        toast.warning("গেমে বদলেছে, অ্যাপে পাঠানো হচ্ছে", { description: `${result.host_app_name ?? "অ্যাপ"} এখনই সাড়া দেয়নি। সিস্টেম নিজে বারবার পাঠাবে, কয়েন হারাবে না। কয়েক মিনিট পর আবার দেখুন।` });
       } else {
         toast.success("ব্যালান্স বদলানো হয়েছে");
         if (result.wallet && selected) setSelected({ ...selected, balance: result.wallet.balance, version: result.wallet.version });
@@ -230,7 +234,10 @@ export function BalanceAdjustmentPanel() {
         <DialogContent className="admin-console">
           <DialogHeader>
             <DialogTitle>মিলিয়ে দেখুন</DialogTitle>
-            <DialogDescription>{instant ? "নিশ্চিত করলে সাথে সাথে বদলে যাবে।" : "বড় পরিমাণ হলে আরেকজন অ্যাডমিনের অনুমোদন লাগবে।"}</DialogDescription>
+            <DialogDescription>
+              {instant ? "নিশ্চিত করলে সাথে সাথে বদলে যাবে।" : "বড় পরিমাণ হলে আরেকজন অ্যাডমিনের অনুমোদন লাগবে।"}
+              {selected?.player?.wallet_mode === "seamless" && ` ${selected.player.app_name ?? "অ্যাপ"}-এর ওয়ালেটেও একই পরিমাণ ${direction === "credit" ? "যোগ" : "কাটা"} হবে।`}
+            </DialogDescription>
           </DialogHeader>
           {selected && after !== null && (
             <dl className="space-y-2 text-sm">

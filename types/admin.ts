@@ -421,6 +421,9 @@ export type WalletAdjustmentResult = {
   expires_at?: string;
   wallet?: { id: string; balance: string; version: number };
   ledger?: AdminWalletLedger;
+  /** Host-app wallet: not_needed (local wallet), confirmed (host changed too) or pending (being delivered). */
+  host_sync?: "not_needed" | "confirmed" | "pending";
+  host_app_name?: string;
 };
 
 export type AdminWalletSearchItem = {
@@ -432,7 +435,7 @@ export type AdminWalletSearchItem = {
   updated_at: string;
   currency: { code: string; name: string; symbol: string | null };
   /** The platform player behind this wallet; null for wallets without one. */
-  player: { display_name: string | null; external_user_id: string; app_id: string | null; app_name: string | null } | null;
+  player: { display_name: string | null; external_user_id: string; app_id: string | null; app_name: string | null; wallet_mode: string | null } | null;
 };
 
 export type PlatformAppRecord = {
