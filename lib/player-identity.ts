@@ -27,7 +27,10 @@ export function userIdFromSearchParam(value: string | string[] | undefined): str
   return normalizeString(raw, 128);
 }
 
-function parseJwtClaims(token: string): Record<string, any> | null {
+/** Claims a host-signed player token may carry (all optional, all strings). */
+type PlayerTokenClaims = { sub?: string; username?: string; avatarUrl?: string; app?: string; [claim: string]: unknown };
+
+function parseJwtClaims(token: string): PlayerTokenClaims | null {
   try {
     const parts = token.split('.');
     if (parts.length !== 3 || !parts[1]) return null;

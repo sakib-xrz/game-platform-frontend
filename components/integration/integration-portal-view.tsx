@@ -36,6 +36,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 export function IntegrationPortalView() {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  // Example token timestamps for the preview; fixed per page view (render must stay pure).
+  const [issuedAt] = useState(() => Math.floor(Date.now() / 1000));
 
   // Playground state
   const [selectedGame, setSelectedGame] = useState<string>("greedy-classic");
@@ -319,7 +321,7 @@ export function IntegrationPortalView() {
                   {generatedUrl ? (
                     generatedUrl
                   ) : (
-                    <span className="text-slate-500 italic">Click "Generate Signed Launch URL" on the left to create a live URL...</span>
+                    <span className="text-slate-500 italic">Click &quot;Generate Signed Launch URL&quot; on the left to create a live URL...</span>
                   )}
                 </div>
 
@@ -383,8 +385,8 @@ export function IntegrationPortalView() {
   sub: testUserId,
   app: appKey,
   username: testUsername,
-  iat: Math.floor(Date.now() / 1000),
-  exp: Math.floor(Date.now() / 1000) + 900
+  iat: issuedAt,
+  exp: issuedAt + 900
 }, null, 2)}
                 </pre>
               </div>
@@ -831,7 +833,7 @@ export function IntegrationPortalView() {
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-2 text-xs">
               <div className="text-slate-800 font-semibold">Canonical String Construction:</div>
               <p className="text-slate-600 text-[11px] leading-relaxed">
-                <strong className="text-amber-700">Important:</strong> The signed path is <strong>relative to your configured Webhook Base URL</strong> (e.g. <code className="text-indigo-600 font-semibold">/internal/wallet/debit</code>, <code className="text-indigo-600 font-semibold">/internal/wallet/:userId/balance</code>). If your routes are mounted under a prefix (e.g. <code>app.use('/api', walletRoutes)</code>), do NOT include the mount prefix in the canonical string; use the relative path starting with <code>/internal/wallet/...</code> to avoid HTTP 401 signature mismatches.
+                <strong className="text-amber-700">Important:</strong> The signed path is <strong>relative to your configured Webhook Base URL</strong> (e.g. <code className="text-indigo-600 font-semibold">/internal/wallet/debit</code>, <code className="text-indigo-600 font-semibold">/internal/wallet/:userId/balance</code>). If your routes are mounted under a prefix (e.g. <code>{"app.use('/api', walletRoutes)"}</code>), do NOT include the mount prefix in the canonical string; use the relative path starting with <code>/internal/wallet/...</code> to avoid HTTP 401 signature mismatches.
               </p>
               <pre className="font-mono text-slate-800 text-[11px]">
 {`v1

@@ -68,13 +68,23 @@ export async function syncBalance(): Promise<{ balance: string; currency: string
   });
 }
 
-export async function verifyIntegrationSession(): Promise<any> {
+/** Shape returned by POST /integrations/session/verify. */
+type VerifiedSession = {
+  user_id?: string;
+  external_user_id?: string;
+  display_name?: string;
+  photo_url?: string | null;
+  wallet_mode?: 'local' | 'seamless';
+  app_key?: string;
+};
+
+export async function verifyIntegrationSession(): Promise<VerifiedSession | null> {
   const token = getPlayerToken();
   const appKey = getPlayerApp();
   if (!token) return null;
 
   try {
-    const data = await request<any>("/integrations/session/verify", {
+    const data = await request<VerifiedSession>("/integrations/session/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token, appKey }),

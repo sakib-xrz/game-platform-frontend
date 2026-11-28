@@ -60,7 +60,7 @@ export function WalletDiagnosticsModal({
       } else {
         toast.error("এক বা একাধিক টেস্ট ব্যর্থ হয়েছে — নিচের বিস্তারিত দেখুন");
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       notifyAdminError(err);
     } finally {
       setRunning(false);
