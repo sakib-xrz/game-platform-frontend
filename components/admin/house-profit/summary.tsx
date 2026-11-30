@@ -88,7 +88,7 @@ export function HouseProfitSummary() {
         <StatCard
           label="গেমগুলোর অবস্থা"
           value={summary ? `${summary.target_status.meeting_target} / ${overview.data?.games.length ?? 4}` : "…"}
-          hint={summary ? `লক্ষ্য পূরণ করেছে। লসে ${summary.target_status.losing}টি, লক্ষ্যের নিচে ${summary.target_status.below_target}টি।` : undefined}
+          hint={summary ? `লক্ষ্য পূরণ করেছে। লসে ${summary.target_status.losing}টি, লক্ষ্যের নিচে ${summary.target_status.below_target}টি, প্ল্যান চলছে ${summary.target_status.plan_running}টি।` : undefined}
           tone={summary && summary.target_status.losing > 0 ? "loss" : "neutral"}
         />
       </div>

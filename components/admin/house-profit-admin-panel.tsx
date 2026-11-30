@@ -6,6 +6,7 @@ import { AdminSelect } from "@/components/admin/admin-ui";
 import { BotPolicyCard, PlayerRiskCard } from "@/components/admin/bot-policy-and-risk";
 import { WinTargetList } from "@/components/admin/win-target";
 import { ApprovalsAndHistory } from "@/components/admin/house-profit/approvals-history";
+import { OutcomePlanControl } from "@/components/admin/house-profit/outcome-plan/control";
 import { SettingsForm } from "@/components/admin/house-profit/settings-form";
 import { HouseProfitSummary } from "@/components/admin/house-profit/summary";
 import { PageHeader, UrlTabs } from "@/components/admin/ui";
@@ -39,6 +40,7 @@ export function HouseProfitAdminPanel() {
       <PageHeader title="লাভ-লস নিয়ন্ত্রণ" description="কোম্পানি কত রাখবে, প্লেয়ার কত ফেরত পাবে আর কখন লস আটকাতে হবে — এখান থেকে ঠিক করুন।" />
       <UrlTabs
         tabs={[
+          { value: "control", label: "লাভ/লস কন্ট্রোল", content: <OutcomePlanControl /> },
           { value: "summary", label: "সারাংশ", content: <HouseProfitSummary /> },
           { value: "rules", label: "নিয়ম সেটিং", content: <>{gamePicker}<SettingsForm game={game} /></> },
           {

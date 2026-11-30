@@ -350,6 +350,18 @@ export const adminClient = {
     requestRestore: (gameCode: string, auditLogId: string, reason: string) =>
       adminFetch<import("@/types/admin").HouseProfitChangeResult>(`/house-profit/config/${encodeURIComponent(gameCode)}/restore`, { method: "POST", body: JSON.stringify({ audit_log_id: auditLogId, reason }) }),
   },
+  outcomePlans: {
+    list: () => adminFetch<import("@/types/admin").OutcomePlanList>("/house-profit/plans"),
+    /** Checks a plan and lists reminders; saves nothing. */
+    preview: (payload: import("@/types/admin").OutcomePlanRequest) =>
+      adminFetch<import("@/types/admin").OutcomePlanPreview>("/house-profit/plans/preview", { method: "POST", body: JSON.stringify(payload) }),
+    start: (payload: import("@/types/admin").OutcomePlanRequest & { fingerprint: string; reason: string; confirm_total_budget: string | null }) =>
+      adminFetch<import("@/types/admin").OutcomePlanList>("/house-profit/plans/start", { method: "POST", body: JSON.stringify(payload) }),
+    stop: (id: string, reason: string) =>
+      adminFetch<import("@/types/admin").OutcomePlanList>(`/house-profit/plans/${encodeURIComponent(id)}/stop`, { method: "POST", body: JSON.stringify({ reason }) }),
+    stopAll: (reason: string) =>
+      adminFetch<import("@/types/admin").OutcomePlanList>("/house-profit/plans/stop-all", { method: "POST", body: JSON.stringify({ reason }) }),
+  },
   botPolicy: {
     get: (gameCode: string) => adminFetch<import("@/types/admin").BotPolicyConfig>(`/bot-policy/${encodeURIComponent(gameCode)}`),
     history: (gameCode: string) => adminFetch<import("@/types/admin").HouseProfitHistoryEntry[]>(`/bot-policy/${encodeURIComponent(gameCode)}/history`),

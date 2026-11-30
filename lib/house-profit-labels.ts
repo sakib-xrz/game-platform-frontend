@@ -34,9 +34,11 @@ export const STATUS_LABELS_BN: Record<HouseProfitGameStatus, { label: string; va
   below_target: { label: "লাভ, তবে লক্ষ্যের নিচে", variant: "warning" },
   losing: { label: "লসে আছে", variant: "destructive" },
   no_bets: { label: "এখনো বেট নেই", variant: "secondary" },
+  plan_running: { label: "লাভ/লস প্ল্যান চলছে", variant: "secondary" },
 };
 
 export const MODE_LABELS_BN: Record<SteeringMode, { label: string; meaning: string; tone: "danger" | "warning" | "info" | "ok" }> = {
+  OUTCOME_PLAN: { label: "লাভ/লস প্ল্যান", meaning: "“লাভ/লস কন্ট্রোল” ট্যাবে চালু করা প্ল্যানের টার্গেট ও সীমা মেনে ফল ঠিক হচ্ছে।", tone: "info" },
   CIRCUIT_BREAKER_EMERGENCY: { label: "জরুরি ব্রেক — পেআউট বন্ধ", meaning: "আজকের লস দৈনিক সর্বোচ্চ সীমা ছুঁয়েছে। আজ আর কোনো প্লেয়ার জিতবে না। সীমা বাড়ালে বা পরের দিন শুরু হলে স্বাভাবিক হবে।", tone: "danger" },
   WEEKLY_GUARANTEE_RECOVERY: { label: "সাপ্তাহিক লাভ পুনরুদ্ধার", meaning: "গত ৭ দিনের লাভ সাপ্তাহিক সর্বনিম্ন লক্ষ্যের নিচে, তাই প্লেয়ারের জয় কমিয়ে লাভ ফেরানো হচ্ছে।", tone: "warning" },
   ANTI_PROFIT_EXIT_BLOCKED: { label: "লাভে থাকা প্লেয়ারের জয় আটকানো", meaning: "এই রাউন্ডে এমন প্লেয়ার আছে যে আজীবন হিসেবে লাভে আছে; তার বেছে নেওয়া অপশন জিতবে না।", tone: "warning" },

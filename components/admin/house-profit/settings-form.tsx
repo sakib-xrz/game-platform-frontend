@@ -14,7 +14,7 @@ import { adminClient } from "@/lib/admin-client";
 import { adminFieldErrors, notifyAdminError } from "@/lib/admin-error-notify";
 import { formatCoins, formatDateTime } from "@/lib/admin-format";
 import { hasAdminPermission, isGameApprovalExempt } from "@/lib/admin-permissions";
-import { BIG_WINS_OPTIONS_BN, PROFIT_FIELDS_BN, SOURCE_LABELS_BN, validateProfitSettings } from "@/lib/house-profit-labels";
+import { BIG_WINS_OPTIONS_BN, GAME_NAMES_BN, PROFIT_FIELDS_BN, SOURCE_LABELS_BN, validateProfitSettings } from "@/lib/house-profit-labels";
 import { cn } from "@/lib/utils";
 import type { HouseProfitGameCode, HouseProfitSettings } from "@/types/admin";
 import { RulePreview } from "./rule-preview";
@@ -30,7 +30,7 @@ const ADVANCED_GROUPS: Array<{ title: string; fields: Array<keyof HouseProfitSet
 ];
 
 export const invalidateHouseProfit = (queryClient: ReturnType<typeof useQueryClient>) =>
-  Promise.all(["house-profit-config", "house-profit-history", "house-profit-approvals", "house-profit-overview"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
+  Promise.all(["house-profit-config", "house-profit-history", "house-profit-approvals", "house-profit-overview", "house-outcome-plans"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
 
 export function SettingsForm({ game }: { game: HouseProfitGameCode }) {
   const identity = useAdminIdentity();
@@ -42,6 +42,10 @@ export function SettingsForm({ game }: { game: HouseProfitGameCode }) {
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
+  const plans = useQuery({ queryKey: ["house-outcome-plans"], queryFn: adminClient.outcomePlans.list, refetchInterval: 15_000 });
+  const plannedGames = (plans.data?.games ?? [])
+    .filter((item) => item.plan?.state === "running" && (game === "default" || item.game_code === game))
+    .map((item) => item.game_code);
   const config = useQuery({ queryKey: ["house-profit-config", game], queryFn: () => adminClient.houseProfit.config(game) });
 
   // Reset the form whenever fresh server data arrives (adjust state during render).
@@ -147,6 +151,11 @@ export function SettingsForm({ game }: { game: HouseProfitGameCode }) {
           <span className="text-muted">{SOURCE_LABELS_BN[config.data.source].hint}</span>
           {config.data.updated_at && <span className="text-muted">শেষ পরিবর্তন {formatDateTime(config.data.updated_at)}</span>}
         </div>
+        {plannedGames.length > 0 && (
+          <p className="rounded-xl bg-coin-soft p-3 text-sm text-navy">
+            {plannedGames.map((code) => GAME_NAMES_BN[code]).join(", ")}: লাভ/লস প্ল্যান চলছে। তাই এখানকার লাভের লক্ষ্য, সাপ্তাহিক গ্যারান্টি, ফেরতের সীমা, হারানো প্লেয়ারকে ফেরত ও জয় আটকানোর নিয়ম প্ল্যান শেষ না হওয়া পর্যন্ত কাজ করবে না। দৈনিক লস সীমা, রাউন্ডে সর্বোচ্চ পেআউট ও বড় জয়ের মোড এখনো কাজ করছে।
+          </p>
+        )}
         {!canManage && <p className="rounded-xl bg-paper p-3 text-sm">আপনার ভূমিকায় এই নিয়ম শুধু দেখা যাবে। বদলাতে সুপার অ্যাডমিনকে বলুন।</p>}
 
         <div className="grid gap-4 md:grid-cols-2">{SIMPLE.map(field)}</div>
@@ -177,7 +186,7 @@ export function SettingsForm({ game }: { game: HouseProfitGameCode }) {
         </div>
 
         {canManage && (
-          <div className="sticky bottom-16 z-10 rounded-2xl border border-line bg-white p-4 shadow-[0_-8px_24px_rgba(19,35,58,0.06)] lg:bottom-4">
+          <div className="rounded-2xl border border-line bg-white p-4 lg:sticky lg:bottom-4 lg:z-10 lg:shadow-[0_-8px_24px_rgba(19,35,58,0.06)]">
             <label htmlFor="hp-reason" className="font-semibold">কেন বদলাচ্ছেন?</label>
             <Textarea id="hp-reason" value={reason} onChange={(event) => setReason(event.target.value)} rows={2} className="mt-2 text-base" placeholder="যেমন: গত সপ্তাহে লস বেশি হয়েছে, তাই দৈনিক সীমা কমানো হচ্ছে" />
             <div className="mt-3 flex flex-wrap items-center gap-2">

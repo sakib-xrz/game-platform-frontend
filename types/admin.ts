@@ -616,7 +616,7 @@ export type AnalyticsUserDetail = {
 
 export type HouseProfitGameCode = "default" | "greedy" | "greedy-classic" | "lucky-77" | "teen-patti";
 export type HouseProfitPeriod = "daily" | "weekly" | "monthly";
-export type HouseProfitGameStatus = "meeting_target" | "below_target" | "losing" | "no_bets";
+export type HouseProfitGameStatus = "meeting_target" | "below_target" | "losing" | "no_bets" | "plan_running";
 export type ConfigSource = "game" | "default" | "built_in";
 
 export type HouseProfitOverview = {
@@ -711,7 +711,8 @@ export type SteeringMode =
   | "ANTI_PROFIT_EXIT_BLOCKED"
   | "GIVE_BACK_BOOST"
   | "TARGET_60_40_ENFORCED"
-  | "NATURAL_BALANCED";
+  | "NATURAL_BALANCED"
+  | "OUTCOME_PLAN";
 
 export type HouseProfitLive = {
   business_date: string;
@@ -727,6 +728,91 @@ export type HouseProfitLive = {
     } | null;
     modes_today: Partial<Record<SteeringMode, number>>;
   }>;
+};
+
+export type PlayableGameCode = Exclude<HouseProfitGameCode, "default">;
+export type OutcomePlanDirection = "profit" | "loss";
+
+/** What the admin asks for; coins are strings. */
+export type OutcomePlanRequest = {
+  direction: OutcomePlanDirection;
+  target_pct: number;
+  duration_hours: number | null;
+  games: Array<{ game_code: PlayableGameCode; loss_budget_coins: string | null }>;
+};
+
+export type OutcomePlanReminderCode =
+  | "WORKER_NOT_READY"
+  | "BOT_POLICY_OFF"
+  | "PLAN_RUNNING"
+  | "UNSAFE_PAYOUTS"
+  | "DAILY_LIMIT_USED"
+  | "ROUND_CAP_LOW"
+  | "DAILY_LIMIT_BELOW_BUDGET"
+  | "WIN_TARGETS_ACTIVE"
+  | "WEEKLY_GUARANTEE"
+  | "RTP_LIMITS"
+  | "ANTI_PROFIT"
+  | "GIVE_BACK"
+  | "COOLING_AND_JACKPOT"
+  | "AFTER_NORMAL_TARGET"
+  | "AFTER_RECOVERY"
+  | "AFTER_ANTI_PROFIT"
+  | "AFTER_GIVE_BACK";
+
+export type OutcomePlanReminder = {
+  code: OutcomePlanReminderCode;
+  level: "blocker" | "warning" | "handled" | "after";
+  game_code: PlayableGameCode;
+  values: Record<string, string | number>;
+  fix: "house_profit" | "bot_policy" | "win_targets" | null;
+};
+
+export type OutcomePlanPreview = {
+  fingerprint: string;
+  can_start: boolean;
+  starts_at: string;
+  ends_at: string | null;
+  total_budget: string;
+  reminders: OutcomePlanReminder[];
+};
+
+export type OutcomePlan = {
+  id: string;
+  group_id: string;
+  game_code: PlayableGameCode;
+  direction: OutcomePlanDirection;
+  target_pct: number;
+  loss_budget_coins: string | null;
+  budget_left: string | null;
+  starts_at: string;
+  ends_at: string | null;
+  state: "scheduled" | "running" | "completed" | "stopped";
+  end_reason: "time" | "budget" | "admin" | null;
+  ended_at: string | null;
+  reason: string;
+  created_at: string;
+  totals: {
+    wagered: string;
+    paid_out: string;
+    rounds: number;
+    unreachable_rounds: number;
+    limited_rounds: number;
+    house_profit: string;
+    house_kept_pct: number | null;
+  };
+};
+
+export type OutcomePlanList = {
+  now: string;
+  first_start: string;
+  games: Array<{
+    game_code: PlayableGameCode;
+    normal_target_pct: number;
+    plan: OutcomePlan | null;
+    reminders: OutcomePlanReminder[];
+  }>;
+  history: OutcomePlan[];
 };
 
 export type BotPolicySettings = {

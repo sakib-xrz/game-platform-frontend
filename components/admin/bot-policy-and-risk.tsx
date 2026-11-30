@@ -36,9 +36,9 @@ const validateBot = (value: BotPolicySettings): Partial<Record<keyof BotPolicySe
   return errors;
 };
 
-export function BotPolicyCard() {
+export function BotPolicyCard({ initialGame = "default" }: { initialGame?: HouseProfitGameCode } = {}) {
   const queryClient = useQueryClient();
-  const [game, setGame] = useState<HouseProfitGameCode>("default");
+  const [game, setGame] = useState<HouseProfitGameCode>(initialGame);
   const [form, setForm] = useState<BotPolicySettings | null>(null);
   const [reason, setReason] = useState("");
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});

@@ -50,6 +50,9 @@ export const HOUSE_PROFIT_ROUTES: Route[] = [
   { method: "GET", pattern: new RegExp(`^config/${GAME}/history$`) },
   { method: "PUT", pattern: new RegExp(`^config/${GAME}$`) },
   { method: "POST", pattern: new RegExp(`^config/${GAME}/restore$`) },
+  { method: "GET", pattern: /^plans$/ },
+  { method: "POST", pattern: /^plans\/(preview|start|stop-all)$/ },
+  { method: "POST", pattern: /^plans\/[A-Za-z0-9_-]{1,64}\/stop$/ },
 ];
 export const BOT_POLICY_ROUTES: Route[] = [
   { method: "GET", pattern: new RegExp(`^${GAME}$`) },
