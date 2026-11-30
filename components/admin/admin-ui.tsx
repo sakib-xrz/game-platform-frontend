@@ -193,7 +193,7 @@ export function AdminSelect({
     >
       <Select.Trigger
         aria-label={label}
-        className="flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-line bg-white px-3 text-left text-[15px] disabled:opacity-50 data-placeholder:text-muted"
+        className="flex h-11 w-full items-center justify-between gap-2 rounded-lg border border-line bg-white px-3 text-left text-[15px] disabled:opacity-50 data-placeholder:text-muted"
       >
         <span className="truncate">
           <Select.Value />

@@ -122,7 +122,7 @@ export default function AdminLoginPage() {
                   autoFocus
                   required
                   placeholder="admin@example.com"
-                  className="h-12 border-line bg-white pl-10 text-base"
+                  className="h-11 border-line bg-white pl-10 text-base"
                 />
               </div>
             </div>
@@ -141,7 +141,7 @@ export default function AdminLoginPage() {
                   onKeyUp={(event) =>
                     setCapsLock(event.getModifierState("CapsLock"))
                   }
-                  className="h-12 border-line bg-white pl-10 pr-12 text-base"
+                  className="h-11 border-line bg-white pl-10 pr-12 text-base"
                 />
                 <button
                   type="button"

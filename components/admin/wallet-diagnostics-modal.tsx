@@ -96,14 +96,14 @@ export function WalletDiagnosticsModal({
                   value={testUserId}
                   onChange={(e) => setTestUserId(e.target.value)}
                   placeholder="যেমন: 1 বা diag_user_001"
-                  className="h-8 text-xs font-mono bg-white"
+                  className="h-11 text-xs font-mono bg-white"
                   disabled={running}
                 />
                 <Button
                   size="sm"
                   onClick={runTest}
                   disabled={running}
-                  className="bg-indigo-600 hover:bg-indigo-700 text-xs shrink-0"
+                  className="h-11 bg-indigo-600 hover:bg-indigo-700 text-xs shrink-0"
                 >
                   {running ? <Loader2 className="size-3.5 mr-1.5 animate-spin" /> : <Play className="size-3.5 mr-1.5" />}
                   {report ? "আবার টেস্ট করুন" : "টেস্ট শুরু করুন"}

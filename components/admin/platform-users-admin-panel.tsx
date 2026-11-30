@@ -116,7 +116,7 @@ export function PlatformUsersAdminPanel() {
           <label className="relative">
             <span className="sr-only">ইউজার খুঁজুন</span>
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="নাম, ইমেইল বা হোস্ট অ্যাপের আইডি" className="h-10 w-full rounded-lg border border-line bg-white pl-9 pr-3 text-[15px]" />
+            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="নাম, ইমেইল বা হোস্ট অ্যাপের আইডি" className="h-11 w-full rounded-lg border border-line bg-white pl-9 pr-3 text-[15px]" />
           </label>
           <AdminSelect label="অ্যাপ" value={appId} onValueChange={(value) => { setAppId(value); setPage(1); }} options={[{ value: "all", label: "সব অ্যাপ" }, ...(apps.data ?? []).map((app) => ({ value: app.id, label: app.app_name }))]} />
         </div>

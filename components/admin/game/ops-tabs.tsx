@@ -27,9 +27,9 @@ function PlayerLookup({ slug }: { slug: GameSlug }) {
         <label className="relative flex-1">
           <span className="sr-only">প্লেয়ার আইডি</span>
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-          <input value={input} onChange={(event) => setInput(event.target.value)} placeholder="প্লেয়ার আইডি" className="h-10 w-full rounded-lg border border-line bg-white pl-9 pr-3" />
+          <input value={input} onChange={(event) => setInput(event.target.value)} placeholder="প্লেয়ার আইডি" className="h-11 w-full rounded-lg border border-line bg-white pl-9 pr-3" />
         </label>
-        <button type="submit" disabled={!input.trim()} className="h-10 rounded-lg bg-navy px-4 font-medium text-white disabled:opacity-40">খুঁজুন</button>
+        <button type="submit" disabled={!input.trim()} className="h-11 rounded-lg bg-navy px-4 font-medium text-white disabled:opacity-40">খুঁজুন</button>
       </form>
       {player.isFetching && !player.data && <div className="mt-4"><SkeletonBlock className="h-14 w-full" /></div>}
       {player.isError && <div className="mt-3"><AdminErrorAlert error={player.error} onRetry={() => void player.refetch()} compact /></div>}

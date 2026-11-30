@@ -63,7 +63,7 @@ export function PlayersSection({ period }: { period: Period }) {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="নাম, ইমেইল বা প্লেয়ার আইডি"
-            className="h-10 w-full rounded-lg border border-line bg-white pl-9 pr-3 text-[15px]"
+            className="h-11 w-full rounded-lg border border-line bg-white pl-9 pr-3 text-[15px]"
           />
         </label>
         {canFilterApps && <AdminSelect
