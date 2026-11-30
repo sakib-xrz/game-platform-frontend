@@ -760,12 +760,25 @@ export type OutcomePlanReminderCode =
   | "AFTER_ANTI_PROFIT"
   | "AFTER_GIVE_BACK";
 
+/** One setting to change, and the value that resolves a reminder. */
+export type SuggestedChange = {
+  target: "house_profit" | "bot_policy";
+  field: string;
+  current: string | number | boolean;
+  /** null = the admin's own choice. */
+  suggested: string | number | boolean | null;
+  /** A higher value works too. */
+  at_least: boolean;
+};
+
 export type OutcomePlanReminder = {
   code: OutcomePlanReminderCode;
   level: "blocker" | "warning" | "handled" | "after";
   game_code: PlayableGameCode;
   values: Record<string, string | number>;
   fix: "house_profit" | "bot_policy" | "win_targets" | null;
+  /** Every setting that has to change. Missing from older servers. */
+  changes?: SuggestedChange[];
 };
 
 export type OutcomePlanPreview = {

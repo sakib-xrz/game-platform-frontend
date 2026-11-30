@@ -15,9 +15,11 @@ import { AdminErrorAlert, AdminSelect } from "@/components/admin/admin-ui";
 import { adminClient } from "@/lib/admin-client";
 import { SkeletonBlock } from "@/components/admin/ui";
 import { adminFieldErrors, notifyAdminError } from "@/lib/admin-error-notify";
+import { cn } from "@/lib/utils";
 import { hasAdminPermission } from "@/lib/admin-permissions";
 import { BOT_FIELDS_BN, GAME_CODES, GAME_NAMES_BN, SOURCE_LABELS_BN, formatCoinsBn, formatDateTimeBn } from "@/lib/house-profit-labels";
-import type { BotPolicySettings, HouseProfitGameCode } from "@/types/admin";
+import { FieldSuggestion } from "@/components/admin/house-profit/outcome-plan/suggested-change";
+import type { BotPolicySettings, HouseProfitGameCode, SuggestedChange } from "@/types/admin";
 
 const validateBot = (value: BotPolicySettings): Partial<Record<keyof BotPolicySettings, string>> => {
   const errors: Partial<Record<keyof BotPolicySettings, string>> = {};
@@ -36,9 +38,15 @@ const validateBot = (value: BotPolicySettings): Partial<Record<keyof BotPolicySe
   return errors;
 };
 
-export function BotPolicyCard({ initialGame = "default" }: { initialGame?: HouseProfitGameCode } = {}) {
+const NO_CHANGES: SuggestedChange[] = [];
+
+/** With `fixedGame` (from a plan reminder), the game cannot be switched and `changes` come first. */
+export function BotPolicyCard({ fixedGame, changes = NO_CHANGES }: { fixedGame?: HouseProfitGameCode; changes?: SuggestedChange[] } = {}) {
   const queryClient = useQueryClient();
-  const [game, setGame] = useState<HouseProfitGameCode>(initialGame);
+  const [pickedGame, setGame] = useState<HouseProfitGameCode>("default");
+  const game = fixedGame ?? pickedGame;
+  const allFields = Object.keys(BOT_FIELDS_BN) as Array<keyof BotPolicySettings>;
+  const focused = allFields.filter((key) => changes.some((change) => change.field === key));
   const [form, setForm] = useState<BotPolicySettings | null>(null);
   const [reason, setReason] = useState("");
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
@@ -79,6 +87,43 @@ export function BotPolicyCard({ initialGame = "default" }: { initialGame?: House
   const hasChanges = Object.keys(changed).length > 0;
   const hasErrors = Object.keys(errors).length > 0;
   const reasonOk = reason.trim().length >= 3;
+  const othersHaveErrors = allFields.some((key) => !focused.includes(key) && (errors[key] || serverErrors[key]));
+
+  const field = (key: keyof BotPolicySettings) => {
+    if (!form) return null;
+    const meta = BOT_FIELDS_BN[key];
+    const value = form[key];
+    const error = errors[key] ?? serverErrors[key];
+    const id = `bot-${key}`;
+    const suggestion = changes.find((change) => change.field === key);
+    return (
+      <div key={key} className={cn("space-y-1.5 rounded-lg border border-line p-3", suggestion && "border-coin ring-2 ring-coin/40")}>
+        <div className="flex items-center justify-between gap-3">
+          <Label htmlFor={id} className="text-sm font-semibold">{meta.label}{meta.unit ? <span className="ml-1 font-normal text-muted">({meta.unit})</span> : null}</Label>
+          {typeof value === "boolean" && <Switch id={id} checked={value} disabled={!canManage} onCheckedChange={(checked) => setForm({ ...form, [key]: checked })} />}
+        </div>
+        {typeof value !== "boolean" && (
+          <Input
+            id={id}
+            type={typeof value === "string" ? "text" : "number"}
+            inputMode={typeof value === "string" ? "numeric" : "decimal"}
+            min={meta.min}
+            max={meta.max}
+            step={meta.step}
+            disabled={!canManage}
+            aria-invalid={Boolean(error)}
+            value={typeof value === "string" ? value : Number.isFinite(value) ? value : ""}
+            onChange={(event) => setForm({ ...form, [key]: typeof value === "string" ? event.target.value.replace(/[^\d]/g, "") : event.target.value === "" ? Number.NaN : Number(event.target.value) })}
+          />
+        )}
+        {typeof value === "string" && !error && <p className="text-xs text-muted">= {formatCoinsBn(value)} কয়েন</p>}
+        <p className="text-xs leading-relaxed text-muted">{meta.help}</p>
+        {suggestion && <FieldSuggestion change={suggestion} value={value} saved={policy.data?.policy[key]} disabled={!canManage} onApply={(next) => setForm({ ...form, [key]: next })} />}
+        {key === "enabled" && value === false && <p className="rounded-md bg-loss-soft p-2 text-xs text-loss">এটি বন্ধ থাকলে এই গেমে লাভ নিয়ন্ত্রণ একেবারেই কাজ করবে না।</p>}
+        {error && <p className="text-xs font-medium text-loss">{error}</p>}
+      </div>
+    );
+  };
 
   return (
     <Card className="border-line shadow-none rounded-2xl">
@@ -88,7 +133,7 @@ export function BotPolicyCard({ initialGame = "default" }: { initialGame?: House
             <CardTitle className="flex items-center gap-2 text-lg"><Bot className="size-5 text-coin" /> বট ও কুলিং নিয়ম</CardTitle>
             <CardDescription>টেবিলে কয়টি বট থাকবে, টানা বা বড় জয়ের পর প্লেয়ার কতক্ষণ জিতবে না, জ্যাকপট কত ঘন ঘন হবে। সেভ করলেই সাথে সাথে চালু হয়।</CardDescription>
           </div>
-          <div className="w-full md:w-72"><AdminSelect label="গেম" value={game} onValueChange={(next) => setGame(next as HouseProfitGameCode)} options={GAME_CODES.map((code) => ({ value: code, label: GAME_NAMES_BN[code] }))} /></div>
+          {!fixedGame && <div className="w-full md:w-72"><AdminSelect label="গেম" value={game} onValueChange={(next) => setGame(next as HouseProfitGameCode)} options={GAME_CODES.map((code) => ({ value: code, label: GAME_NAMES_BN[code] }))} /></div>}
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -100,40 +145,13 @@ export function BotPolicyCard({ initialGame = "default" }: { initialGame?: House
               <Badge variant={policy.data.source === "game" ? "default" : "secondary"}>{SOURCE_LABELS_BN[policy.data.source].label}</Badge>
               <span className="text-muted">{SOURCE_LABELS_BN[policy.data.source].hint}</span>
             </div>
-            <div className="grid gap-3 md:grid-cols-2">
-              {(Object.keys(BOT_FIELDS_BN) as Array<keyof BotPolicySettings>).map((key) => {
-                const meta = BOT_FIELDS_BN[key];
-                const value = form[key];
-                const error = errors[key] ?? serverErrors[key];
-                const id = `bot-${key}`;
-                return (
-                  <div key={key} className="space-y-1.5 rounded-lg border border-line p-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <Label htmlFor={id} className="text-sm font-semibold">{meta.label}{meta.unit ? <span className="ml-1 font-normal text-muted">({meta.unit})</span> : null}</Label>
-                      {typeof value === "boolean" && <Switch id={id} checked={value} disabled={!canManage} onCheckedChange={(checked) => setForm({ ...form, [key]: checked })} />}
-                    </div>
-                    {typeof value !== "boolean" && (
-                      <Input
-                        id={id}
-                        type={typeof value === "string" ? "text" : "number"}
-                        inputMode={typeof value === "string" ? "numeric" : "decimal"}
-                        min={meta.min}
-                        max={meta.max}
-                        step={meta.step}
-                        disabled={!canManage}
-                        aria-invalid={Boolean(error)}
-                        value={typeof value === "string" ? value : Number.isFinite(value) ? value : ""}
-                        onChange={(event) => setForm({ ...form, [key]: typeof value === "string" ? event.target.value.replace(/[^\d]/g, "") : event.target.value === "" ? Number.NaN : Number(event.target.value) })}
-                      />
-                    )}
-                    {typeof value === "string" && !error && <p className="text-xs text-muted">= {formatCoinsBn(value)} কয়েন</p>}
-                    <p className="text-xs leading-relaxed text-muted">{meta.help}</p>
-                    {key === "enabled" && value === false && <p className="rounded-md bg-loss-soft p-2 text-xs text-loss">এটি বন্ধ থাকলে এই গেমে লাভ নিয়ন্ত্রণ একেবারেই কাজ করবে না।</p>}
-                    {error && <p className="text-xs font-medium text-loss">{error}</p>}
-                  </div>
-                );
-              })}
-            </div>
+            <div className="grid gap-3 md:grid-cols-2">{(focused.length ? focused : allFields).map(field)}</div>
+            {focused.length > 0 && (
+              <details open={othersHaveErrors || undefined} className="rounded-lg border border-line p-3">
+                <summary className="min-h-8 cursor-pointer font-semibold">অন্য সেটিংস <span className="font-normal text-muted">(এই রিমাইন্ডারের জন্য বদলাতে হবে না)</span></summary>
+                <div className="mt-3 grid gap-3 md:grid-cols-2">{allFields.filter((key) => !focused.includes(key)).map(field)}</div>
+              </details>
+            )}
             {canManage && (
               <div className="space-y-3 rounded-lg border border-line bg-paper p-4">
                 <Label htmlFor="bot-reason" className="font-semibold">পরিবর্তনের কারণ</Label>

@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { actualResult, buildPlanRequest, explainPlan, groupReminders, PLAN_GAMES, reminderText, splitBudget, sumCoins, UNTIL_STOPPED, validatePlanForm, type PlanForm } from "./outcome-plan";
-import type { OutcomePlanReminder, OutcomePlanReminderCode } from "@/types/admin";
+import { actualResult, buildPlanRequest, changeLabel, explainPlan, formatChangeValue, groupReminders, meetsChange, PLAN_GAMES, reminderText, splitBudget, sumCoins, UNTIL_STOPPED, validatePlanForm, type PlanForm } from "./outcome-plan";
+import type { OutcomePlanReminder, OutcomePlanReminderCode, SuggestedChange } from "@/types/admin";
 
 const loss: PlanForm = { games: [...PLAN_GAMES], direction: "loss", pct: "10", duration: "24", total: "100003", custom: null };
 const profit: PlanForm = { games: ["greedy"], direction: "profit", pct: "10", duration: UNTIL_STOPPED, total: "", custom: null };
@@ -70,6 +70,41 @@ describe("plan reminders", () => {
     const item = (game_code: OutcomePlanReminder["game_code"], cap: string): OutcomePlanReminder => ({ code: "ROUND_CAP_LOW", level: "warning", game_code, values: { cap }, fix: "bot_policy" });
     const groups = groupReminders([item("greedy", "5"), item("lucky-77", "5"), item("teen-patti", "6")]);
     expect(groups.map((group) => group.games)).toEqual([["greedy", "lucky-77"], ["teen-patti"]]);
+  });
+});
+
+describe("suggested changes", () => {
+  const change = (over: Partial<SuggestedChange>): SuggestedChange => ({ target: "house_profit", field: "max_daily_loss_coins", current: "1", suggested: "1500000", at_least: true, ...over });
+
+  it("uses the same field names as the settings forms", () => {
+    const fields: Array<[SuggestedChange["target"], string]> = [
+      ["house_profit", "max_daily_loss_coins"], ["house_profit", "round_payout_cap_pct_of_daily_loss"], ["house_profit", "target_house_profit_pct"],
+      ["house_profit", "weekly_guarantee_enabled"], ["house_profit", "anti_profit_exit_enabled"], ["house_profit", "give_back_lost_pct"],
+      ["bot_policy", "enabled"], ["bot_policy", "max_human_payout_per_round"],
+    ];
+    for (const [target, field] of fields) expect(changeLabel({ target, field }).field).not.toBe(field);
+    expect(formatChangeValue(change({}), "1500000")).toContain("কয়েন");
+    expect(formatChangeValue(change({ field: "round_payout_cap_pct_of_daily_loss" }), 50)).toBe("50%");
+    expect(formatChangeValue(change({ target: "bot_policy", field: "enabled" }), true)).toBe("চালু");
+  });
+
+  it("knows when a value is enough, without losing big coin amounts", () => {
+    expect(meetsChange(change({}), "1500000")).toBe(true);
+    expect(meetsChange(change({}), "1499999")).toBe(false);
+    expect(meetsChange(change({}), "")).toBe(false);
+    expect(meetsChange(change({ suggested: "9007199254740993" }), "9007199254740992")).toBe(false);
+    expect(meetsChange(change({ suggested: 50 }), Number.NaN)).toBe(false);
+    expect(meetsChange(change({ suggested: 50 }), 60)).toBe(true);
+    expect(meetsChange(change({ suggested: 0, at_least: false }), 5)).toBe(false);
+    expect(meetsChange(change({ suggested: false, at_least: false }), false)).toBe(true);
+    expect(meetsChange(change({ suggested: null }), 10)).toBe(false);
+  });
+
+  it("never joins games that need different values, and explains a small budget", () => {
+    const item = (game_code: OutcomePlanReminder["game_code"], suggested: string): OutcomePlanReminder => ({ code: "ROUND_CAP_LOW", level: "warning", game_code, values: {}, fix: "house_profit", changes: [change({ suggested })] });
+    expect(groupReminders([item("greedy", "5"), item("lucky-77", "6"), item("teen-patti", "5")])).toHaveLength(2);
+    expect(reminderText({ code: "ROUND_CAP_LOW", values: { cap: "1", needed: "2", net_loss: "3", budget: "1" } }).detail).toContain("বাজেট");
+    expect(reminderText({ code: "ROUND_CAP_LOW", values: { cap: "1", needed: "2" } }).detail).not.toContain("বাজেট");
   });
 });
 

@@ -1,5 +1,6 @@
 import { formatCoins } from "@/lib/admin-format";
-import type { OutcomePlan, OutcomePlanDirection, OutcomePlanReminder, OutcomePlanRequest, PlayableGameCode } from "@/types/admin";
+import { BOT_FIELDS_BN, PROFIT_FIELDS_BN } from "@/lib/house-profit-labels";
+import type { BotPolicySettings, HouseProfitSettings, OutcomePlan, OutcomePlanDirection, OutcomePlanReminder, OutcomePlanRequest, PlayableGameCode, SuggestedChange } from "@/types/admin";
 
 export const PLAN_GAMES: PlayableGameCode[] = ["greedy", "greedy-classic", "lucky-77", "teen-patti"];
 
@@ -132,7 +133,11 @@ export const reminderText = ({ code, values }: Pick<OutcomePlanReminder, "code" 
     case "DAILY_LIMIT_USED":
       return { title: "আজকের লস-সীমা শেষ", detail: `দৈনিক সীমা ${coins("limit")}। আজ এই গেমে আর নিট লস হতে দেওয়া হবে না। কাল পর্যন্ত অপেক্ষা করুন, অথবা ভেবেচিন্তে সীমা বাড়ান।` };
     case "ROUND_CAP_LOW":
-      return { title: "এক রাউন্ডের পেআউট-সীমা কম", detail: `এক রাউন্ডে সব প্লেয়ার মিলে সর্বোচ্চ ${coins("cap")} পেতে পারে। কিন্তু কেউ সর্বোচ্চ বেট করলে সবচেয়ে ছোট মাল্টিপ্লায়ারেও ${coins("needed")} লাগে। বড় বেটের রাউন্ডে টার্গেট না-ও মিলতে পারে।` };
+      return { title: "এক রাউন্ডের পেআউট-সীমা কম", detail: `এক রাউন্ডে সব প্লেয়ার মিলে সর্বোচ্চ ${coins("cap")} পেতে পারে। কিন্তু কেউ সর্বোচ্চ বেট করলে সবচেয়ে ছোট মাল্টিপ্লায়ারেও ${coins("needed")} লাগে। বড় বেটের রাউন্ডে টার্গেট না-ও মিলতে পারে।${
+        values.budget === undefined
+          ? ""
+          : ` তবে একা এমন একটা জয়েই কোম্পানির নিট লস ${coins("net_loss")}, আর এই গেমের বাজেট ${coins("budget")}। তাই সীমা বাড়ালেও প্ল্যানের শুরুতে বাজেটই এই জয় আটকাবে। এত বড় জয় না চাইলে সীমা বদলানোর দরকার নেই।`
+      }` };
     case "DAILY_LIMIT_BELOW_BUDGET":
       return { title: "দৈনিক লস-সীমা বাজেটের চেয়ে কম", detail: `দৈনিক সীমা ${coins("limit")}, এই গেমের বাজেট ${coins("budget")}। দৈনিক সীমায় পৌঁছালে সেদিন আর নিট লস হবে না।` };
     case "WIN_TARGETS_ACTIVE":
@@ -158,13 +163,42 @@ export const reminderText = ({ code, values }: Pick<OutcomePlanReminder, "code" 
   }
 };
 
+const fieldMeta = (change: Pick<SuggestedChange, "target" | "field">) =>
+  change.target === "house_profit" ? PROFIT_FIELDS_BN[change.field as keyof HouseProfitSettings] : BOT_FIELDS_BN[change.field as keyof BotPolicySettings];
+
+export const SETTINGS_FORM_BN: Record<SuggestedChange["target"], string> = { house_profit: "লাভ-লসের নিয়ম", bot_policy: "বট পলিসি" };
+
+/** Which form, and the exact field name shown in it. */
+export const changeLabel = (change: Pick<SuggestedChange, "target" | "field">): { form: string; field: string } => ({
+  form: SETTINGS_FORM_BN[change.target],
+  field: fieldMeta(change)?.label ?? change.field,
+});
+
+export const formatChangeValue = (change: Pick<SuggestedChange, "target" | "field">, value: string | number | boolean): string => {
+  if (typeof value === "boolean") return value ? "চালু" : "বন্ধ";
+  if (typeof value === "string") return `${formatCoins(value)} কয়েন`;
+  return `${value}${fieldMeta(change)?.unit?.startsWith("%") ? "%" : ""}`;
+};
+
+/** Does this form value resolve the reminder? Coins are compared as BigInt. */
+export const meetsChange = ({ suggested, at_least }: SuggestedChange, value: unknown): boolean => {
+  if (suggested === null || typeof value !== typeof suggested) return false;
+  if (typeof suggested === "string") {
+    if (!/^\d+$/.test(value as string)) return false;
+    const [have, want] = [BigInt(value as string), BigInt(suggested)];
+    return at_least ? have >= want : have === want;
+  }
+  if (typeof suggested === "number") return at_least ? (value as number) >= suggested : value === suggested;
+  return value === suggested;
+};
+
 export type ReminderGroup = OutcomePlanReminder & { games: PlayableGameCode[] };
 
 /** Joins reminders that say exactly the same thing for several games. */
 export const groupReminders = (reminders: OutcomePlanReminder[]): ReminderGroup[] => {
   const groups = new Map<string, ReminderGroup>();
   for (const reminder of reminders) {
-    const key = JSON.stringify([reminder.level, reminder.code, reminder.values, reminder.fix]);
+    const key = JSON.stringify([reminder.level, reminder.code, reminder.values, reminder.fix, reminder.changes ?? []]);
     const group = groups.get(key);
     if (group) group.games.push(reminder.game_code);
     else groups.set(key, { ...reminder, games: [reminder.game_code] });

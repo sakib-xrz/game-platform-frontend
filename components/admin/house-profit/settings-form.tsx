@@ -16,7 +16,8 @@ import { formatCoins, formatDateTime } from "@/lib/admin-format";
 import { hasAdminPermission, isGameApprovalExempt } from "@/lib/admin-permissions";
 import { BIG_WINS_OPTIONS_BN, GAME_NAMES_BN, PROFIT_FIELDS_BN, SOURCE_LABELS_BN, validateProfitSettings } from "@/lib/house-profit-labels";
 import { cn } from "@/lib/utils";
-import type { HouseProfitGameCode, HouseProfitSettings } from "@/types/admin";
+import type { HouseProfitGameCode, HouseProfitSettings, SuggestedChange } from "@/types/admin";
+import { FieldSuggestion } from "./outcome-plan/suggested-change";
 import { RulePreview } from "./rule-preview";
 
 /** The few settings most owners ever touch; everything else sits under “উন্নত সেটিং”. */
@@ -32,7 +33,17 @@ const ADVANCED_GROUPS: Array<{ title: string; fields: Array<keyof HouseProfitSet
 export const invalidateHouseProfit = (queryClient: ReturnType<typeof useQueryClient>) =>
   Promise.all(["house-profit-config", "house-profit-history", "house-profit-approvals", "house-profit-overview", "house-outcome-plans"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
 
-export function SettingsForm({ game }: { game: HouseProfitGameCode }) {
+const NO_CHANGES: SuggestedChange[] = [];
+
+/** With `changes` (from a plan reminder), only those fields are open and highlighted. */
+export function SettingsForm({ game, changes = NO_CHANGES }: { game: HouseProfitGameCode; changes?: SuggestedChange[] }) {
+  const focused = changes.map((change) => change.field as keyof HouseProfitSettings);
+  const mainFields = focused.length ? focused : SIMPLE;
+  const otherGroups = focused.length
+    ? [{ title: "মূল সেটিং", fields: SIMPLE }, ...ADVANCED_GROUPS]
+        .map((group) => ({ ...group, fields: group.fields.filter((key) => !focused.includes(key)) }))
+        .filter((group) => group.fields.length > 0)
+    : ADVANCED_GROUPS;
   const identity = useAdminIdentity();
   const queryClient = useQueryClient();
   const canManage = hasAdminPermission(identity.role, "house_profit.manage");
@@ -66,7 +77,7 @@ export function SettingsForm({ game }: { game: HouseProfitGameCode }) {
   const changedCount = Object.keys(changed).length;
   const hasErrors = Object.keys(errors).length > 0;
   const reasonOk = reason.trim().length >= 3;
-  const advancedErrors = ADVANCED_GROUPS.some((group) => group.fields.some((key) => errors[key] || serverErrors[key]));
+  const advancedErrors = otherGroups.some((group) => group.fields.some((key) => errors[key] || serverErrors[key]));
 
   const submit = useMutation({
     mutationFn: (payload: { config?: Partial<HouseProfitSettings>; reset_to_default?: boolean }) => adminClient.houseProfit.requestUpdate(game, { ...payload, reason: reason.trim() }),
@@ -78,7 +89,7 @@ export function SettingsForm({ game }: { game: HouseProfitGameCode }) {
     },
     onError: (error) => {
       setServerErrors(adminFieldErrors(error));
-      if (Object.keys(adminFieldErrors(error)).some((key) => !SIMPLE.includes(key as keyof HouseProfitSettings))) setAdvancedOpen(true);
+      if (Object.keys(adminFieldErrors(error)).some((key) => !mainFields.includes(key as keyof HouseProfitSettings))) setAdvancedOpen(true);
       notifyAdminError(error, "সেভ হয়নি");
     },
   });
@@ -102,8 +113,9 @@ export function SettingsForm({ game }: { game: HouseProfitGameCode }) {
     const error = errors[key] ?? serverErrors[key];
     const id = `hp-${key}`;
     const isChanged = key in changed;
+    const suggestion = changes.find((change) => change.field === key);
     return (
-      <div key={key} className={cn("rounded-xl border p-4", error ? "border-loss/50 bg-loss-soft/40" : isChanged ? "border-coin/50 bg-coin-soft/50" : "border-line")}>
+      <div key={key} className={cn("rounded-xl border p-4", error ? "border-loss/50 bg-loss-soft/40" : isChanged ? "border-coin/50 bg-coin-soft/50" : "border-line", suggestion && "border-coin ring-2 ring-coin/40")}>
         <div className="flex items-start justify-between gap-3">
           <label htmlFor={id} className="font-semibold leading-snug">
             {meta.label}
@@ -135,6 +147,7 @@ export function SettingsForm({ game }: { game: HouseProfitGameCode }) {
             {typeof value === "string" && !error && <p className="mt-1 text-sm text-muted">= {formatCoins(value)} কয়েন</p>}
           </div>
         )}
+        {suggestion && <FieldSuggestion change={suggestion} value={value} saved={config.data?.config[key]} disabled={!canManage} onApply={(next) => set(key, next as never)} />}
         {key === "anti_profit_exit_enabled" && value === true && (
           <p className="mt-2 rounded-lg bg-coin-soft p-2 text-sm text-navy">সতর্কতা: প্লেয়ারকে না জানিয়ে তার জয় আটকানো অনেক দেশে আইনত ঝুঁকিপূর্ণ। আপনার এলাকার নিয়ম জেনে তবেই চালু রাখুন।</p>
         )}
@@ -158,7 +171,7 @@ export function SettingsForm({ game }: { game: HouseProfitGameCode }) {
         )}
         {!canManage && <p className="rounded-xl bg-paper p-3 text-sm">আপনার ভূমিকায় এই নিয়ম শুধু দেখা যাবে। বদলাতে সুপার অ্যাডমিনকে বলুন।</p>}
 
-        <div className="grid gap-4 md:grid-cols-2">{SIMPLE.map(field)}</div>
+        <div className="grid gap-4 md:grid-cols-2">{mainFields.map(field)}</div>
 
         <div className="rounded-xl border border-line">
           <button
@@ -168,14 +181,14 @@ export function SettingsForm({ game }: { game: HouseProfitGameCode }) {
             className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
           >
             <span>
-              <span className="block font-semibold">উন্নত সেটিং</span>
-              <span className="block text-sm text-muted">সাপ্তাহিক গ্যারান্টি, হারানো প্লেয়ারকে ফেরত আর স্বয়ংক্রিয় সমন্বয়ের সীমা। সাধারণত বদলানোর দরকার হয় না।</span>
+              <span className="block font-semibold">{focused.length ? "অন্য সেটিংস" : "উন্নত সেটিং"}</span>
+              <span className="block text-sm text-muted">{focused.length ? "এই রিমাইন্ডারের জন্য এগুলো বদলাতে হবে না।" : "সাপ্তাহিক গ্যারান্টি, হারানো প্লেয়ারকে ফেরত আর স্বয়ংক্রিয় সমন্বয়ের সীমা। সাধারণত বদলানোর দরকার হয় না।"}</span>
             </span>
             <ChevronDown className={cn("size-5 shrink-0 transition-transform", (advancedOpen || advancedErrors) && "rotate-180")} />
           </button>
           {(advancedOpen || advancedErrors) && (
             <div className="space-y-5 border-t border-line p-4">
-              {ADVANCED_GROUPS.map((group) => (
+              {otherGroups.map((group) => (
                 <fieldset key={group.title}>
                   <legend className="mb-2 font-semibold">{group.title}</legend>
                   <div className="grid gap-4 md:grid-cols-2">{group.fields.map(field)}</div>
@@ -186,7 +199,8 @@ export function SettingsForm({ game }: { game: HouseProfitGameCode }) {
         </div>
 
         {canManage && (
-          <div className="rounded-2xl border border-line bg-white p-4 lg:sticky lg:bottom-4 lg:z-10 lg:shadow-[0_-8px_24px_rgba(19,35,58,0.06)]">
+          // Floating over a short, focused form would hide the field it is about.
+          <div className={cn("rounded-2xl border border-line bg-white p-4", !focused.length && "lg:sticky lg:bottom-4 lg:z-10 lg:shadow-[0_-8px_24px_rgba(19,35,58,0.06)]")}>
             <label htmlFor="hp-reason" className="font-semibold">কেন বদলাচ্ছেন?</label>
             <Textarea id="hp-reason" value={reason} onChange={(event) => setReason(event.target.value)} rows={2} className="mt-2 text-base" placeholder="যেমন: গত সপ্তাহে লস বেশি হয়েছে, তাই দৈনিক সীমা কমানো হচ্ছে" />
             <div className="mt-3 flex flex-wrap items-center gap-2">
