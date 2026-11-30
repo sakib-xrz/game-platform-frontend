@@ -5223,6 +5223,20 @@ body:has(.game-select-page) {
 /* In the base layer so component utilities (e.g. outline-none on menu items,
    which show focus with a background instead) can override it. */
 @layer base {
+  /* A grid without its own columns is as wide as its longest unbroken text
+     (e.g. a truncated player name) and pushes the whole page sideways on
+     phones. Grid-column utilities still override this. */
+  .admin-console .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Long code lines scroll inside their own box, never the page. */
+  .admin-console pre {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .admin-console :not(pre) > code {
+    overflow-wrap: anywhere;
+  }
   .admin-console :focus-visible {
     outline: 2px solid var(--color-coin);
     outline-offset: 2px;

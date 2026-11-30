@@ -32,8 +32,8 @@ export function PeriodPicker({ value, onChange }: { value: Period; onChange: (pe
   const invalid = custom.from > custom.to;
 
   return (
-    <div className="sticky top-16 z-10 -mx-4 mb-6 border-b border-line bg-paper/95 px-4 py-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
-      <div className="flex gap-2 overflow-x-auto" role="group" aria-label="কোন সময়ের হিসাব">
+    <div className="mb-6">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="কোন সময়ের হিসাব">
         {PRESETS.map((preset) => (
           <button
             key={preset.id}
@@ -68,13 +68,13 @@ export function PeriodPicker({ value, onChange }: { value: Period; onChange: (pe
         >
           <label className="text-sm">
             <span className="mb-1 block text-muted">শুরু</span>
-            <input type="date" value={custom.from} max={dhakaDate()} onChange={(event) => setCustom({ ...custom, from: event.target.value })} className="h-9 rounded-lg border border-line bg-white px-2" />
+            <input type="date" value={custom.from} max={dhakaDate()} onChange={(event) => setCustom({ ...custom, from: event.target.value })} className="h-11 rounded-lg border border-line bg-white px-2" />
           </label>
           <label className="text-sm">
             <span className="mb-1 block text-muted">শেষ</span>
-            <input type="date" value={custom.to} max={dhakaDate()} onChange={(event) => setCustom({ ...custom, to: event.target.value })} className="h-9 rounded-lg border border-line bg-white px-2" />
+            <input type="date" value={custom.to} max={dhakaDate()} onChange={(event) => setCustom({ ...custom, to: event.target.value })} className="h-11 rounded-lg border border-line bg-white px-2" />
           </label>
-          <button type="submit" disabled={invalid} className="h-9 rounded-lg bg-navy px-4 text-sm font-medium text-white disabled:opacity-50">দেখান</button>
+          <button type="submit" disabled={invalid} className="h-11 rounded-lg bg-navy px-4 text-sm font-medium text-white disabled:opacity-50">দেখান</button>
           {invalid && <p className="w-full text-sm text-loss">শুরুর তারিখ শেষের তারিখের পরে হতে পারে না।</p>}
         </form>
       )}

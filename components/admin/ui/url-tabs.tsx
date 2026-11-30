@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, type ReactNode } from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -8,11 +8,20 @@ import { cn } from "@/lib/utils";
 export type TabItem = { value: string; label: string; badge?: number | null; content: ReactNode };
 
 function TabsView({ tabs, value, onChange }: { tabs: TabItem[]; value: string; onChange: (value: string) => void }) {
+  const list = useRef<HTMLDivElement>(null);
+  // On phones the tabs scroll sideways; keep the open one in view (without moving the page).
+  useEffect(() => {
+    const box = list.current;
+    const tab = box?.querySelector<HTMLElement>('[data-state="active"]');
+    if (box && tab) box.scrollLeft = tab.offsetLeft - (box.clientWidth - tab.offsetWidth) / 2;
+  }, [value]);
+
   return (
     <TabsPrimitive.Root value={value} onValueChange={onChange}>
       <TabsPrimitive.List
+        ref={list}
         aria-label="পেজের অংশ"
-        className="-mx-4 mb-5 flex gap-1 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0"
+        className="relative -mx-4 mb-5 flex gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] border-b border-line px-4 sm:mx-0 sm:px-0"
       >
         {tabs.map((tab) => (
           <TabsPrimitive.Trigger

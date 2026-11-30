@@ -358,7 +358,7 @@ export function IntegrationPortalView() {
                 {/* Device Frame */}
                 {showLiveFrame && generatedUrl && (
                   <div className="pt-4 flex justify-center">
-                    <div className="w-[340px] sm:w-[380px] h-[640px] rounded-[40px] border-4 border-slate-800 bg-black shadow-2xl overflow-hidden relative flex flex-col ring-8 ring-slate-200">
+                    <div className="w-full max-w-[340px] sm:max-w-[380px] h-[640px] rounded-[40px] border-4 border-slate-800 bg-black shadow-2xl overflow-hidden relative flex flex-col ring-8 ring-slate-200">
                       <div className="h-6 bg-slate-900 flex items-center justify-center">
                         <div className="w-20 h-3 bg-slate-800 rounded-full" />
                       </div>
@@ -428,7 +428,7 @@ export function IntegrationPortalView() {
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-xs space-y-2">
                   <div className="flex items-center gap-2">
                     <Badge className="bg-emerald-600 text-white font-bold text-[10px]">GET</Badge>
-                    <span className="text-slate-800">{apiBaseUrl}/games?app=<span className="text-indigo-600">{"{appKey}"}</span></span>
+                    <span className="min-w-0 break-all text-slate-800">{apiBaseUrl}/games?app=<span className="text-indigo-600">{"{appKey}"}</span></span>
                   </div>
                   <p className="text-slate-500 text-[11px]">
                     No signature required for public catalog. Returns games activated for your platform application.
