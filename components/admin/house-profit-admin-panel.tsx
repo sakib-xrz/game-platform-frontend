@@ -8,6 +8,7 @@ import { WinTargetList } from "@/components/admin/win-target";
 import { ApprovalsAndHistory } from "@/components/admin/house-profit/approvals-history";
 import { OutcomePlanControl } from "@/components/admin/house-profit/outcome-plan/control";
 import { SettingsForm } from "@/components/admin/house-profit/settings-form";
+import { BalanceSystem } from "@/components/admin/house-profit/balance-system";
 import { HouseProfitSummary } from "@/components/admin/house-profit/summary";
 import { PageHeader, UrlTabs } from "@/components/admin/ui";
 import { adminClient } from "@/lib/admin-client";
@@ -37,24 +38,42 @@ export function HouseProfitAdminPanel() {
 
   return (
     <div>
-      <PageHeader title="লাভ-লস নিয়ন্ত্রণ" description="কোম্পানি কত রাখবে, প্লেয়ার কত ফেরত পাবে আর কখন লস আটকাতে হবে — এখান থেকে ঠিক করুন।" />
+      <PageHeader title="লাভ-লস নিয়ন্ত্রণ" description="মাসিক লাভের লক্ষ্য আর লসের সীমা ঠিক করুন। বাকিটা সিস্টেম নিজে সামলায়।" />
       <UrlTabs
         tabs={[
-          { value: "control", label: "লাভ/লস কন্ট্রোল", content: <OutcomePlanControl /> },
+          { value: "balance", label: "ব্যালেন্স সিস্টেম", content: <BalanceSystem /> },
           { value: "summary", label: "সারাংশ", content: <HouseProfitSummary /> },
-          { value: "rules", label: "নিয়ম সেটিং", content: <>{gamePicker}<SettingsForm game={game} /></> },
           {
-            value: "bots",
-            label: "বট ও প্লেয়ার",
+            value: "advanced",
+            label: "অ্যাডভান্সড (পুরনো নিয়ম)",
+            badge: approvals.data ?? null,
             content: (
-              <div className="space-y-6">
-                <WinTargetList />
-                <BotPolicyCard />
-                <PlayerRiskCard />
+              <div>
+                <p className="mb-4 rounded-xl bg-coin-soft p-3 text-sm text-navy">
+                  ব্যালেন্স সিস্টেম চালু থাকলে এই পাতার প্ল্যান, প্লেয়ারের জয়ের টার্গেট, বট নীতি আর পুরনো নিয়ম রাউন্ডের ফলে কোনো কাজ করে না। শুধু প্রতি গেমের “দৈনিক সর্বোচ্চ লস” আর “রাউন্ডে সর্বোচ্চ পেআউট” তখনও খাটে। আগের তথ্য দেখার জন্য রাখা আছে।
+                </p>
+                <UrlTabs
+                  param="old"
+                  tabs={[
+                    { value: "rules", label: "নিয়ম সেটিং", content: <>{gamePicker}<SettingsForm game={game} /></> },
+                    { value: "control", label: "লাভ/লস প্ল্যান", content: <OutcomePlanControl /> },
+                    {
+                      value: "bots",
+                      label: "বট ও প্লেয়ার",
+                      content: (
+                        <div className="space-y-6">
+                          <WinTargetList />
+                          <BotPolicyCard />
+                          <PlayerRiskCard />
+                        </div>
+                      ),
+                    },
+                    { value: "history", label: "ইতিহাস ও অনুমোদন", badge: approvals.data ?? null, content: <>{gamePicker}<ApprovalsAndHistory game={game} /></> },
+                  ]}
+                />
               </div>
             ),
           },
-          { value: "history", label: "ইতিহাস ও অনুমোদন", badge: approvals.data ?? null, content: <>{gamePicker}<ApprovalsAndHistory game={game} /></> },
         ]}
       />
     </div>

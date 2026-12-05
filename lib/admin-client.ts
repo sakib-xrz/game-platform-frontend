@@ -350,6 +350,11 @@ export const adminClient = {
     requestRestore: (gameCode: string, auditLogId: string, reason: string) =>
       adminFetch<import("@/types/admin").HouseProfitChangeResult>(`/house-profit/config/${encodeURIComponent(gameCode)}/restore`, { method: "POST", body: JSON.stringify({ audit_log_id: auditLogId, reason }) }),
   },
+  houseBalance: {
+    dashboard: () => adminFetch<import("@/types/admin").HouseBalanceDashboard>("/house-profit/balance"),
+    update: (payload: { config: Partial<import("@/types/admin").HouseBalanceSettings>; reason: string }) =>
+      adminFetch<{ config: import("@/types/admin").HouseBalanceSettings; updated_at: string | null }>("/house-profit/balance", { method: "PUT", body: JSON.stringify(payload) }),
+  },
   outcomePlans: {
     list: () => adminFetch<import("@/types/admin").OutcomePlanList>("/house-profit/plans"),
     /** Checks a plan and lists reminders; saves nothing. */

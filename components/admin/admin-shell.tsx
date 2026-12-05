@@ -141,7 +141,7 @@ const isActive = (pathname: string, href: string) =>
 /** Where to go to act on an approval request. */
 const approvalHref = (action: string): string => {
   if (action.startsWith("house_profit."))
-    return "/admin/house-profit?tab=history";
+    return "/admin/house-profit?tab=advanced&old=history";
   if (action.startsWith("wallet.")) return "/admin/balance";
   if (action.startsWith("greedy_classic."))
     return "/admin/greedy-classic?tab=history";

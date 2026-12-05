@@ -708,6 +708,7 @@ export type HouseProfitHistoryEntry = {
 };
 
 export type SteeringMode =
+  | "BALANCE_RTP"
   | "CIRCUIT_BREAKER_EMERGENCY"
   | "WEEKLY_GUARANTEE_RECOVERY"
   | "ANTI_PROFIT_EXIT_BLOCKED"
@@ -955,4 +956,65 @@ export type PlayerWinTarget = {
   external_user_id: string | null;
   app_name: string | null;
   created_by: string | null;
+};
+
+export type WinStyle = "frequent_small" | "balanced" | "rare_big";
+
+/** Balance system settings (bigints arrive as strings). */
+export type HouseBalanceSettings = {
+  enabled: boolean;
+  monthly_profit_target_coins: string;
+  rtp_min_pct: number;
+  rtp_max_pct: number;
+  rtp_override_pct: number | null;
+  global_daily_loss_limit_coins: string;
+  month_floor_coins: string;
+  win_style: WinStyle;
+};
+
+export type HouseBalanceDashboard = {
+  config: HouseBalanceSettings;
+  updated_at: string | null;
+  defaults: HouseBalanceSettings;
+  month: {
+    business_date: string;
+    month_start: string;
+    days_in_month: number;
+    days_elapsed: number;
+    wagered: string;
+    paid_out: string;
+    profit: string;
+    rtp_pct: number | null;
+    today_profit: string;
+    avg_daily_wager: string;
+    target: string;
+  };
+  pacing: {
+    rtp_pct: number;
+    raw_rtp_pct: number;
+    pace_profit: string;
+    ahead_by: string;
+    expected_remaining_wager: string;
+    target_reached: boolean;
+    rtp_in_use_pct: number;
+  };
+  limits: {
+    global_loss_room: string;
+    today_loss_used: string;
+    games: Array<{
+      game_code: Exclude<HouseProfitGameCode, "default">;
+      max_round_bet: string;
+      worst_single_win: string;
+      worst_single_net_win: string;
+      round_payout_cap: string;
+      game_daily_loss_limit: string;
+    }>;
+  };
+  players: {
+    last_7_days: { players: number; ahead: number };
+    last_30_days: { players: number; ahead: number };
+    daily: Array<{ date: string; new_players: number; returning_players: number }>;
+  };
+  chart: Array<{ date: string; wagered: string; profit: string; rtp_pct: number | null; cumulative_profit: string; pace_profit: string }>;
+  last_decisions: Array<{ game_code: Exclude<HouseProfitGameCode, "default">; mode: string | null; reason: string | null; decided_at: string | null }>;
 };
