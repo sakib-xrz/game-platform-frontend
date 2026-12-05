@@ -38,7 +38,7 @@ export function HouseProfitAdminPanel() {
 
   return (
     <div>
-      <PageHeader title="লাভ-লস নিয়ন্ত্রণ" description="মাসিক লাভের লক্ষ্য আর লসের সীমা ঠিক করুন। বাকিটা সিস্টেম নিজে সামলায়।" />
+      <PageHeader title="লাভ-লস নিয়ন্ত্রণ" description="প্রতিদিন কোম্পানি কতটুকু লাভ রাখবে আর সর্বোচ্চ কত লস সইবে, এটুকু ঠিক করুন। বাকিটা সিস্টেম নিজে সামলায়।" />
       <UrlTabs
         tabs={[
           { value: "balance", label: "ব্যালেন্স সিস্টেম", content: <BalanceSystem /> },

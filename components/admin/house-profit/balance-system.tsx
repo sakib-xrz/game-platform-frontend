@@ -34,17 +34,17 @@ type Key = keyof HouseBalanceSettings;
 type FieldMeta = { label: string; help: string; kind: "coins" | "signed" | "pct" | "pct_nullable" | "bool" | "style" | "mode" | "margin" };
 
 const FIELDS: Record<Key, FieldMeta> = {
-  enabled: { label: "ব্যালেন্স সিস্টেম চালু", help: "চালু থাকলে সব গেম ন্যায্য odds-এ চলে, আর ফেরতের হার মাসিক লাভের লক্ষ্য দেখে নিজে থেকে ঠিক হয়। প্ল্যান, প্লেয়ারের জয়ের টার্গেট আর পুরনো নিয়ম তখন কাজ করে না।", kind: "bool" },
+  enabled: { label: "ব্যালেন্স সিস্টেম চালু", help: "চালু থাকলে সব গেম ন্যায্য odds-এ চলে, আর ফেরতের হার “লাভের নিয়ম” অনুযায়ী নিজে থেকে ঠিক হয়। প্ল্যান, প্লেয়ারের জয়ের টার্গেট আর পুরনো নিয়ম তখন কাজ করে না।", kind: "bool" },
   pacing_mode: { label: "লাভের নিয়ম", help: "প্রতিদিন সামান্য লাভ: প্রতিটি দিন শেষে কোম্পানি মোট বেটের ছোট একটা অংশ রাখার চেষ্টা করে, বাকিটা প্লেয়াররা ফেরত পায়। দিনের মধ্যে কোম্পানি বেশি লাভে চলে গেলে প্লেয়াররা বেশি জেতে, প্লেয়াররা এগিয়ে গেলে কম। কোনো নির্দিষ্ট অঙ্ক লাগে না।", kind: "mode" },
   target_margin_pct: { label: "দিনশেষে কোম্পানির লাভ (বেটের %)", help: "প্রতি 100 কয়েন বেটে কোম্পানি দিনশেষে গড়ে কত রাখবে। যেমন 3 মানে প্লেয়াররা গড়ে 97 ফেরত পায়। কম দিলে প্লেয়াররা বেশি জেতে।", kind: "margin" },
   use_round_cap: { label: "এক রাউন্ডে সর্বোচ্চ পেআউট সীমা", help: "বন্ধ থাকলে কোনো নির্দিষ্ট সর্বোচ্চ জয় নেই, যত বড়ই হোক জিততে পারে। শুধু দিনের লস সীমা কোম্পানিকে রক্ষা করে। চালু করলে প্রতিটি গেমের “রাউন্ডে সর্বোচ্চ পেআউট” খাটবে।", kind: "bool" },
   monthly_profit_target_coins: { label: "মাসিক লাভের লক্ষ্য", help: "এক মাসে কোম্পানি সব গেম মিলিয়ে মোট কত লাভ রাখবে। লক্ষ্যের আগে থাকলে প্লেয়ার বেশি ফেরত পায়, পিছিয়ে থাকলে কম।", kind: "coins" },
   global_daily_loss_limit_coins: { label: "দৈনিক সর্বোচ্চ লস (সব গেম মিলিয়ে)", help: "এক দিনে সব গেম মিলিয়ে কোম্পানির লস এর বেশি হবে না। সীমার কাছে গেলে শুধু বড় জয় বন্ধ হয়, ছোট জয় চলতে থাকে।", kind: "coins" },
   win_style: { label: "জয়ের ধরন", help: "একই ফেরতের হারে জয়গুলো কেমন হবে: অনেকে অল্প করে জিতবে, নাকি কম জনে বড় করে।", kind: "style" },
-  rtp_min_pct: { label: "সর্বনিম্ন ফেরত %", help: "লক্ষ্য থেকে পিছিয়ে থাকলেও প্লেয়ার এর কম ফেরত পাবে না।", kind: "pct" },
+  rtp_min_pct: { label: "সর্বনিম্ন ফেরত %", help: "কোম্পানি দিনের লক্ষ্য থেকে পিছিয়ে থাকলেও প্লেয়াররা এর কম ফেরত পাবে না।", kind: "pct" },
   rtp_max_pct: { label: "সর্বোচ্চ ফেরত %", help: "কোম্পানি দিনের মধ্যে বেশি লাভে চলে গেলে প্লেয়ারদের সর্বোচ্চ এই হারে ফেরত দেওয়া হয়, যতক্ষণ না দিনটা আবার লক্ষ্যে আসে। 100%-এর বেশি মানে আগের রাউন্ডগুলোর বাড়তি লাভ প্লেয়ারদের ফেরত যাচ্ছে।", kind: "pct" },
   month_floor_coins: { label: "মাসের নিচের সীমা", help: "মাসের শুরু থেকে এ পর্যন্ত কোম্পানির লাভ এর নিচে নামবে না। ঋণাত্মক হলে মাসে সর্বোচ্চ ততটা লস হতে পারে।", kind: "signed" },
-  rtp_override_pct: { label: "ফেরত % হাতে ঠিক করা (ঐচ্ছিক)", help: "খালি রাখলে সিস্টেম নিজে হিসাব করে। কোনো মান দিলে মাসিক হিসাব ছাড়া এই হার চলবে।", kind: "pct_nullable" },
+  rtp_override_pct: { label: "ফেরত % হাতে ঠিক করা (ঐচ্ছিক)", help: "খালি রাখলে সিস্টেম নিজে হিসাব করে। কোনো মান দিলে স্বয়ংক্রিয় হিসাব বাদ দিয়ে সব সময় এই হার চলবে।", kind: "pct_nullable" },
 };
 
 const mainFields = (mode: PacingMode): Key[] =>
@@ -290,7 +290,7 @@ export function BalanceSystem() {
           {canManage && (
             <div className="rounded-2xl border border-line bg-white p-4">
               <label htmlFor="hb-reason" className="font-semibold">কেন বদলাচ্ছেন?</label>
-              <Textarea id="hb-reason" value={reason} onChange={(event) => setReason(event.target.value)} rows={2} className="mt-2 text-base" placeholder="যেমন: মাসিক লক্ষ্য ১৫ লাখ ঠিক করা হলো" />
+              <Textarea id="hb-reason" value={reason} onChange={(event) => setReason(event.target.value)} rows={2} className="mt-2 text-base" placeholder="যেমন: দিনশেষে কোম্পানির লাভ 3% রাখা হলো" />
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button type="button" disabled={!changedCount || hasErrors || !reasonOk || save.isPending} onClick={() => save.mutate()} className="inline-flex h-11 items-center gap-2 rounded-xl bg-navy px-5 font-medium text-white disabled:opacity-40">
                   {save.isPending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />} সেভ করে চালু করুন
