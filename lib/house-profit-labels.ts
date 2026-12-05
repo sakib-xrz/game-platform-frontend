@@ -44,6 +44,7 @@ export const MODE_LABELS_BN: Record<SteeringMode, { label: string; meaning: stri
   ANTI_PROFIT_EXIT_BLOCKED: { label: "লাভে থাকা প্লেয়ারের জয় আটকানো", meaning: "এই রাউন্ডে এমন প্লেয়ার আছে যে আজীবন হিসেবে লাভে আছে; তার বেছে নেওয়া অপশন জিতবে না।", tone: "warning" },
   GIVE_BACK_BOOST: { label: "হারানো প্লেয়ারকে কিছু ফেরত", meaning: "লক্ষ্যের চেয়ে বেশি লাভ হয়েছে বা প্লেয়াররা হারছে, তাই তাদের জেতার সুযোগ একটু বাড়ানো হচ্ছে।", tone: "info" },
   TARGET_60_40_ENFORCED: { label: "স্বাভাবিক লক্ষ্য অনুযায়ী", meaning: "সেট করা লাভ/ফেরতের লক্ষ্য ধরে রাখতে জেতার হার স্বয়ংক্রিয়ভাবে ঠিক করা হচ্ছে।", tone: "ok" },
+  FAIR_RTP: { label: "ন্যায্য মোড", meaning: "গেমের নিজস্ব odds-এ ফল হচ্ছে, প্লেয়ারকে ফেরতের লক্ষ্য আর দৈনিক লস সীমার মধ্যে। কোনো প্লেয়ারকে আলাদা করে আটকানো হয় না।", tone: "ok" },
   NATURAL_BALANCED: { label: "স্বাভাবিক (কোনো আসল প্লেয়ার নেই)", meaning: "রাউন্ডে আসল প্লেয়ারের বেট নেই, তাই কোনো নিয়ন্ত্রণ লাগছে না।", tone: "ok" },
 };
 
@@ -65,16 +66,27 @@ export const PROFIT_FIELDS_BN: Record<keyof HouseProfitSettings, FieldHelp> = {
   weekly_min_wagered_coins: { label: "সাপ্তাহিক গ্যারান্টি শুরুর ন্যূনতম বেট", unit: "কয়েন", min: 0, step: 10000, help: "গত ৭ দিনে অন্তত এত কয়েন বেট না হলে সাপ্তাহিক গ্যারান্টি চালু হবে না (অল্প ডেটায় ভুল সিদ্ধান্ত এড়াতে)।" },
   rtp_floor_pct: { label: "স্বাভাবিক সময়ে সর্বনিম্ন ফেরত", unit: "%", min: 0, max: 100, step: 1, help: "স্বয়ংক্রিয় সমন্বয় করলেও প্লেয়ারকে ফেরত এর নিচে নামবে না।" },
   rtp_ceiling_pct: { label: "স্বাভাবিক সময়ে সর্বোচ্চ ফেরত", unit: "%", min: 0, max: 100, step: 1, help: "স্বয়ংক্রিয় সমন্বয় করলেও প্লেয়ারকে ফেরত এর উপরে উঠবে না।" },
+  outcome_mode: { label: "ফল ঠিক করার মোড", help: "ন্যায্য: প্রতিটি রাউন্ড গেমের নিজস্ব odds-এ হয়, সবাই সমান সুযোগ পায়; শুধু নিচের দুটো মান দিয়ে নিয়ন্ত্রণ হয়। পুরনো: আগের প্লেয়ার-ভিত্তিক লাভ নিয়ন্ত্রণ (উন্নত সেটিং সহ)।" },
   give_back_rtp_ceiling_pct: { label: "ফেরত মোডে সর্বোচ্চ ফেরত", unit: "%", min: 0, max: 100, step: 1, help: "হারানো প্লেয়ারকে ফেরত দেওয়ার সময়ও প্লেয়ারকে ফেরত এর উপরে উঠবে না।" },
 };
 
 export const PROFIT_FIELD_GROUPS: Array<{ title: string; description: string; fields: Array<keyof HouseProfitSettings> }> = [
-  { title: "মূল লক্ষ্য", description: "কোম্পানি কতটা রাখবে আর প্লেয়ার কতটা ফেরত পাবে।", fields: ["target_house_profit_pct", "target_player_rtp_pct"] },
+  { title: "মূল লক্ষ্য", description: "কোম্পানি কতটা রাখবে আর প্লেয়ার কতটা ফেরত পাবে।", fields: ["outcome_mode", "target_house_profit_pct", "target_player_rtp_pct"] },
   { title: "লস থেকে সুরক্ষা", description: "কোম্পানি যাতে বড় লসে না পড়ে।", fields: ["max_daily_loss_coins", "round_payout_cap_pct_of_daily_loss", "big_wins_mode"] },
   { title: "সাপ্তাহিক গ্যারান্টি", description: "পুরো সপ্তাহ মিলিয়ে লাভ ধরে রাখা।", fields: ["weekly_guarantee_enabled", "min_weekly_profit_pct", "weekly_min_wagered_coins", "weekly_recovery_payout_cap_pct"] },
   { title: "প্লেয়ার ধরে রাখা", description: "হারানো প্লেয়ারকে কিছু ফেরত দিয়ে খেলায় রাখা।", fields: ["give_back_lost_pct", "give_back_window_days", "give_back_rtp_ceiling_pct"] },
   { title: "স্বয়ংক্রিয় সমন্বয়ের সীমা", description: "সিস্টেম নিজে থেকে কতটা ওঠানামা করতে পারবে।", fields: ["rtp_floor_pct", "rtp_ceiling_pct"] },
   { title: "বিশেষ নিয়ম", description: "সতর্কতার সাথে ব্যবহার করুন।", fields: ["anti_profit_exit_enabled"] },
+];
+
+export const OUTCOME_MODE_OPTIONS_BN = [
+  { value: "fair", label: "ন্যায্য (সুপারিশকৃত)" },
+  { value: "steered", label: "পুরনো নিয়ন্ত্রণ" },
+] as const;
+
+/** Settings the fair mode reads. Everything else only tunes the old engine. */
+export const FAIR_MODE_FIELDS: Array<keyof HouseProfitSettings> = [
+  "outcome_mode", "target_house_profit_pct", "target_player_rtp_pct", "max_daily_loss_coins", "big_wins_mode", "round_payout_cap_pct_of_daily_loss",
 ];
 
 export const BIG_WINS_OPTIONS_BN = [
@@ -88,7 +100,7 @@ export const validateProfitSettings = (value: HouseProfitSettings): Partial<Reco
   const errors: Partial<Record<keyof HouseProfitSettings, string>> = {};
   for (const [key, meta] of Object.entries(PROFIT_FIELDS_BN) as Array<[keyof HouseProfitSettings, FieldHelp]>) {
     const raw = value[key];
-    if (typeof raw === "boolean" || key === "big_wins_mode") continue;
+    if (typeof raw === "boolean" || key === "big_wins_mode" || key === "outcome_mode") continue;
     if (typeof raw === "string") {
       if (!/^\d+$/.test(raw.trim())) { errors[key] = "শুধু পূর্ণ সংখ্যা দিন (দশমিক বা কমা ছাড়া)।"; continue; }
       if (meta.min !== undefined && BigInt(raw) < BigInt(Math.ceil(meta.min))) errors[key] = `কমপক্ষে ${meta.min.toLocaleString("bn-BD")} দিন।`;
@@ -101,6 +113,13 @@ export const validateProfitSettings = (value: HouseProfitSettings): Partial<Reco
   }
   if (Math.abs(value.target_house_profit_pct + value.target_player_rtp_pct - 100) > 0.01) {
     errors.target_player_rtp_pct = "কোম্পানির লাভ + প্লেয়ারকে ফেরত মিলে ১০০% হতে হবে।";
+  }
+  if (value.outcome_mode === "fair") {
+    // Fair mode ignores the old engine's limits; only the return target needs a sane range.
+    if (!errors.target_player_rtp_pct && (value.target_player_rtp_pct < 50 || value.target_player_rtp_pct > 100)) {
+      errors.target_player_rtp_pct = "ন্যায্য মোডে প্লেয়ারকে ফেরত ৫০% থেকে ১০০%-এর মধ্যে রাখুন।";
+    }
+    return errors;
   }
   if (value.rtp_floor_pct > value.rtp_ceiling_pct) errors.rtp_floor_pct = "সর্বনিম্ন ফেরত সর্বোচ্চ ফেরতের চেয়ে বেশি হতে পারবে না।";
   if (value.give_back_rtp_ceiling_pct < value.target_player_rtp_pct) errors.give_back_rtp_ceiling_pct = "এটি প্লেয়ারকে ফেরতের লক্ষ্যের চেয়ে কম হতে পারবে না।";

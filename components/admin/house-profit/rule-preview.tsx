@@ -58,11 +58,18 @@ export function RulePreview({ current, draft }: { current: HouseProfitSettings; 
           before={formatCoinsShort(now.roundCap)}
           after={next.roundCap > 0n ? formatCoinsShort(next.roundCap) : "কোনো সীমা নেই"}
         >
-          দৈনিক লস সীমার {pct(draft.round_payout_cap_pct_of_daily_loss)}%, বড় জয়ের মোড অনুযায়ী সমন্বয় করে। বট পলিসির সীমা এর চেয়ে কম হলে সেটাই খাটবে।
+          দৈনিক লস সীমার {pct(draft.round_payout_cap_pct_of_daily_loss)}%, বড় জয়ের মোড অনুযায়ী সমন্বয় করে।{draft.outcome_mode !== "fair" && " বট পলিসির সীমা এর চেয়ে কম হলে সেটাই খাটবে।"}
         </Row>
-        <Row label="এক দিনে এত লস হলে জরুরি ব্রেক" before={`${formatCoins(now.dailyLossLimit)} কয়েন`} after={`${formatCoins(next.dailyLossLimit)} কয়েন`}>
-          সেদিন বাকি সময় কোনো প্লেয়ার জিতবে না; পরের দিন (বাংলাদেশ সময় রাত 12টা) থেকে স্বাভাবিক।
+        <Row
+          label={draft.outcome_mode === "fair" ? "এক দিনে কোম্পানির সর্বোচ্চ লস" : "এক দিনে এত লস হলে জরুরি ব্রেক"}
+          before={`${formatCoins(now.dailyLossLimit)} কয়েন`}
+          after={`${formatCoins(next.dailyLossLimit)} কয়েন`}
+        >
+          {draft.outcome_mode === "fair"
+            ? "এই গেমে আজকের লস এর বেশি হবে এমন ফল আসবে না। সীমার কাছে গেলে শুধু বড় জয় বন্ধ হয়, ছোট জয় চলতে থাকে; আজ লাভ হলে সীমার জায়গাও ততটা বাড়ে। হিসাব নতুন করে শুরু হয় বাংলাদেশ সময় রাত 12টায়।"
+            : "সেদিন বাকি সময় কোনো প্লেয়ার জিতবে না; পরের দিন (বাংলাদেশ সময় রাত 12টা) থেকে স্বাভাবিক।"}
         </Row>
+        {draft.outcome_mode !== "fair" && (<>
         <Row
           label="স্বাভাবিক সময়ে প্লেয়ারকে ফেরত থাকবে"
           before={`${pct(now.rtpRange.floor)}% – ${pct(now.rtpRange.ceiling)}%`}
@@ -86,6 +93,7 @@ export function RulePreview({ current, draft }: { current: HouseProfitSettings; 
             ? `গত 7 দিনে ${formatCoinsShort(next.weekly.startsAfter)} কয়েনের বেশি বেট হলে কাজ শুরু করে; তখন এক রাউন্ডে প্লেয়ারদের ফেরত ওই রাউন্ডের বেটের ${pct(next.weekly.recoveryCapPctOfStake)}%-এর মধ্যে রাখা হয়।`
             : "সাপ্তাহিক লাভ কমে গেলেও আলাদা কোনো ব্যবস্থা নেওয়া হবে না।"}
         </Row>
+        </>)}
       </ul>
     </aside>
   );

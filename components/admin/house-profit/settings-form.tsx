@@ -14,14 +14,19 @@ import { adminClient } from "@/lib/admin-client";
 import { adminFieldErrors, notifyAdminError } from "@/lib/admin-error-notify";
 import { formatCoins, formatDateTime } from "@/lib/admin-format";
 import { hasAdminPermission, isGameApprovalExempt } from "@/lib/admin-permissions";
-import { BIG_WINS_OPTIONS_BN, GAME_NAMES_BN, PROFIT_FIELDS_BN, SOURCE_LABELS_BN, validateProfitSettings } from "@/lib/house-profit-labels";
+import { BIG_WINS_OPTIONS_BN, FAIR_MODE_FIELDS, GAME_NAMES_BN, OUTCOME_MODE_OPTIONS_BN, PROFIT_FIELDS_BN, SOURCE_LABELS_BN, validateProfitSettings } from "@/lib/house-profit-labels";
 import { cn } from "@/lib/utils";
 import type { HouseProfitGameCode, HouseProfitSettings, SuggestedChange } from "@/types/admin";
 import { FieldSuggestion } from "./outcome-plan/suggested-change";
 import { RulePreview } from "./rule-preview";
 
 /** The few settings most owners ever touch; everything else sits under “উন্নত সেটিং”. */
-const SIMPLE: Array<keyof HouseProfitSettings> = ["target_house_profit_pct", "target_player_rtp_pct", "max_daily_loss_coins", "big_wins_mode"];
+const SIMPLE: Array<keyof HouseProfitSettings> = ["outcome_mode", "target_player_rtp_pct", "max_daily_loss_coins", "target_house_profit_pct", "big_wins_mode"];
+/** In fair mode only these show; the old engine's groups are hidden because they do nothing. */
+const FAIR_SIMPLE: Array<keyof HouseProfitSettings> = ["outcome_mode", "target_player_rtp_pct", "max_daily_loss_coins"];
+const FAIR_ADVANCED_GROUPS: Array<{ title: string; fields: Array<keyof HouseProfitSettings> }> = [
+  { title: "লস থেকে সুরক্ষা", fields: ["round_payout_cap_pct_of_daily_loss", "big_wins_mode", "target_house_profit_pct"] },
+];
 const ADVANCED_GROUPS: Array<{ title: string; fields: Array<keyof HouseProfitSettings> }> = [
   { title: "লস থেকে সুরক্ষা", fields: ["round_payout_cap_pct_of_daily_loss"] },
   { title: "সাপ্তাহিক গ্যারান্টি", fields: ["weekly_guarantee_enabled", "min_weekly_profit_pct", "weekly_min_wagered_coins", "weekly_recovery_payout_cap_pct"] },
@@ -37,13 +42,6 @@ const NO_CHANGES: SuggestedChange[] = [];
 
 /** With `changes` (from a plan reminder), only those fields are open and highlighted. */
 export function SettingsForm({ game, changes = NO_CHANGES }: { game: HouseProfitGameCode; changes?: SuggestedChange[] }) {
-  const focused = changes.map((change) => change.field as keyof HouseProfitSettings);
-  const mainFields = focused.length ? focused : SIMPLE;
-  const otherGroups = focused.length
-    ? [{ title: "মূল সেটিং", fields: SIMPLE }, ...ADVANCED_GROUPS]
-        .map((group) => ({ ...group, fields: group.fields.filter((key) => !focused.includes(key)) }))
-        .filter((group) => group.fields.length > 0)
-    : ADVANCED_GROUPS;
   const identity = useAdminIdentity();
   const queryClient = useQueryClient();
   const canManage = hasAdminPermission(identity.role, "house_profit.manage");
@@ -66,6 +64,17 @@ export function SettingsForm({ game, changes = NO_CHANGES }: { game: HouseProfit
     setForm(config.data.config);
     setServerErrors({});
   }
+
+  const fair = form?.outcome_mode === "fair";
+  const focused = changes.map((change) => change.field as keyof HouseProfitSettings);
+  const simple = fair ? FAIR_SIMPLE : SIMPLE;
+  const advancedGroups = fair ? FAIR_ADVANCED_GROUPS : ADVANCED_GROUPS;
+  const mainFields = focused.length ? focused : simple;
+  const otherGroups = focused.length
+    ? [{ title: "মূল সেটিং", fields: simple }, ...advancedGroups]
+        .map((group) => ({ ...group, fields: group.fields.filter((key) => !focused.includes(key) && (!fair || FAIR_MODE_FIELDS.includes(key))) }))
+        .filter((group) => group.fields.length > 0)
+    : advancedGroups;
 
   const errors = useMemo(() => (form ? validateProfitSettings(form) : {}), [form]);
   const changed = useMemo(() => {
@@ -124,9 +133,15 @@ export function SettingsForm({ game, changes = NO_CHANGES }: { game: HouseProfit
           {typeof value === "boolean" && <Switch id={id} checked={value} disabled={!canManage} onCheckedChange={(checked) => set(key, checked as never)} />}
         </div>
         <p className="mt-1 text-sm leading-relaxed text-muted">{meta.help}</p>
-        {key === "big_wins_mode" ? (
+        {key === "big_wins_mode" || key === "outcome_mode" ? (
           <div className="mt-3">
-            <AdminSelect label={meta.label} value={String(value)} disabled={!canManage} onValueChange={(next) => set(key, next as never)} options={BIG_WINS_OPTIONS_BN.map((item) => ({ value: item.value, label: item.label }))} />
+            <AdminSelect
+              label={meta.label}
+              value={String(value)}
+              disabled={!canManage}
+              onValueChange={(next) => set(key, next as never)}
+              options={(key === "outcome_mode" ? OUTCOME_MODE_OPTIONS_BN : BIG_WINS_OPTIONS_BN).map((item) => ({ value: item.value, label: item.label }))}
+            />
           </div>
         ) : typeof value === "boolean" ? null : (
           <div className="mt-3">
@@ -164,6 +179,11 @@ export function SettingsForm({ game, changes = NO_CHANGES }: { game: HouseProfit
           <span className="text-muted">{SOURCE_LABELS_BN[config.data.source].hint}</span>
           {config.data.updated_at && <span className="text-muted">শেষ পরিবর্তন {formatDateTime(config.data.updated_at)}</span>}
         </div>
+        {fair && (
+          <p className="rounded-xl bg-paper p-3 text-sm text-navy">
+            ন্যায্য মোড: প্রতিটি রাউন্ড গেমের নিজস্ব odds-এ হয়, একসাথে যতজনই খেলুক সবাই সমান সুযোগ পায়। দিনের শেষে প্লেয়ারদের মোট ফেরত “প্লেয়ারকে ফেরতের লক্ষ্য”-এর কাছাকাছি থাকে, আর কোম্পানির লস কখনো “দৈনিক সর্বোচ্চ লস” ছাড়ায় না। সীমার কাছে পৌঁছালে শুধু বড় জয়গুলো বন্ধ হয়, ছোট জয় চলতে থাকে। পুরনো নিয়মের (কুলিং, জ্যাকপট লক, লাভে থাকা প্লেয়ার আটকানো, সাপ্তাহিক গ্যারান্টি) কোনোটাই এই মোডে কাজ করে না।
+          </p>
+        )}
         {plannedGames.length > 0 && (
           <p className="rounded-xl bg-coin-soft p-3 text-sm text-navy">
             {plannedGames.map((code) => GAME_NAMES_BN[code]).join(", ")}: লাভ/লস প্ল্যান চলছে। তাই এখানকার লাভের লক্ষ্য, সাপ্তাহিক গ্যারান্টি, ফেরতের সীমা, হারানো প্লেয়ারকে ফেরত ও জয় আটকানোর নিয়ম প্ল্যান শেষ না হওয়া পর্যন্ত কাজ করবে না। দৈনিক লস সীমা, রাউন্ডে সর্বোচ্চ পেআউট ও বড় জয়ের মোড এখনো কাজ করছে।
@@ -182,7 +202,7 @@ export function SettingsForm({ game, changes = NO_CHANGES }: { game: HouseProfit
           >
             <span>
               <span className="block font-semibold">{focused.length ? "অন্য সেটিংস" : "উন্নত সেটিং"}</span>
-              <span className="block text-sm text-muted">{focused.length ? "এই রিমাইন্ডারের জন্য এগুলো বদলাতে হবে না।" : "সাপ্তাহিক গ্যারান্টি, হারানো প্লেয়ারকে ফেরত আর স্বয়ংক্রিয় সমন্বয়ের সীমা। সাধারণত বদলানোর দরকার হয় না।"}</span>
+              <span className="block text-sm text-muted">{focused.length ? "এই রিমাইন্ডারের জন্য এগুলো বদলাতে হবে না।" : fair ? "এক রাউন্ডে সর্বোচ্চ পেআউট আর বড় জয়ের মোড। সাধারণত বদলানোর দরকার হয় না।" : "সাপ্তাহিক গ্যারান্টি, হারানো প্লেয়ারকে ফেরত আর স্বয়ংক্রিয় সমন্বয়ের সীমা। সাধারণত বদলানোর দরকার হয় না।"}</span>
             </span>
             <ChevronDown className={cn("size-5 shrink-0 transition-transform", (advancedOpen || advancedErrors) && "rotate-180")} />
           </button>

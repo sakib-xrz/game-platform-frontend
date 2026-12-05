@@ -674,6 +674,8 @@ export type HouseProfitSettings = {
   rtp_floor_pct: number;
   rtp_ceiling_pct: number;
   give_back_rtp_ceiling_pct: number;
+  /** fair = game's own odds tilted to the player RTP; steered = the old profit engine. */
+  outcome_mode: "fair" | "steered";
 };
 
 export type HouseProfitConfig = {
@@ -712,7 +714,8 @@ export type SteeringMode =
   | "GIVE_BACK_BOOST"
   | "TARGET_60_40_ENFORCED"
   | "NATURAL_BALANCED"
-  | "OUTCOME_PLAN";
+  | "OUTCOME_PLAN"
+  | "FAIR_RTP";
 
 export type HouseProfitLive = {
   business_date: string;

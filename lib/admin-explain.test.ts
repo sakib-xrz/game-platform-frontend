@@ -18,6 +18,7 @@ const defaults: HouseProfitSettings = {
   rtp_floor_pct: 20,
   rtp_ceiling_pct: 60,
   give_back_rtp_ceiling_pct: 80,
+  outcome_mode: "steered",
 };
 
 describe("admin-explain mirrors the backend formulas", () => {
