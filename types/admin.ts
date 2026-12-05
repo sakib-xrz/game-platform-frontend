@@ -961,8 +961,13 @@ export type PlayerWinTarget = {
 export type WinStyle = "frequent_small" | "balanced" | "rare_big";
 
 /** Balance system settings (bigints arrive as strings). */
+export type PacingMode = "daily_margin" | "monthly_target";
+
 export type HouseBalanceSettings = {
   enabled: boolean;
+  pacing_mode: PacingMode;
+  target_margin_pct: number;
+  use_round_cap: boolean;
   monthly_profit_target_coins: string;
   rtp_min_pct: number;
   rtp_max_pct: number;
@@ -997,6 +1002,19 @@ export type HouseBalanceDashboard = {
     expected_remaining_wager: string;
     target_reached: boolean;
     rtp_in_use_pct: number;
+    mode_rtp_pct: number;
+  };
+  today: {
+    wagered: string;
+    paid_out: string;
+    profit: string;
+    actual_rtp_pct: number | null;
+    day_fraction_done: number;
+    paced_rtp_pct: number;
+    raw_rtp_pct: number;
+    base_rtp_pct: number;
+    target_paid_out: string;
+    owed_to_players: string;
   };
   limits: {
     global_loss_room: string;
@@ -1013,7 +1031,8 @@ export type HouseBalanceDashboard = {
   players: {
     last_7_days: { players: number; ahead: number };
     last_30_days: { players: number; ahead: number };
-    daily: Array<{ date: string; new_players: number; returning_players: number }>;
+    today: { players: number; ahead: number };
+    daily: Array<{ date: string; new_players: number; returning_players: number; players: number; ahead: number }>;
   };
   chart: Array<{ date: string; wagered: string; profit: string; rtp_pct: number | null; cumulative_profit: string; pace_profit: string }>;
   last_decisions: Array<{ game_code: Exclude<HouseProfitGameCode, "default">; mode: string | null; reason: string | null; decided_at: string | null }>;
