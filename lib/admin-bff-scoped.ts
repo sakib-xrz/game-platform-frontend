@@ -45,6 +45,9 @@ const GAME = "(default|greedy|greedy-classic|lucky-77|teen-patti)";
 export const HOUSE_PROFIT_ROUTES: Route[] = [
   { method: "GET", pattern: /^overview$/ },
   { method: "GET", pattern: /^live$/ },
+  { method: "GET", pattern: /^balance$/ },
+  { method: "GET", pattern: /^balance\/history$/ },
+  { method: "PUT", pattern: /^balance$/ },
   { method: "POST", pattern: /^config\/apply-approved$/ },
   { method: "GET", pattern: new RegExp(`^config/${GAME}$`) },
   { method: "GET", pattern: new RegExp(`^config/${GAME}/history$`) },
