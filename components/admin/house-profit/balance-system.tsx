@@ -36,7 +36,7 @@ type FieldMeta = { label: string; help: string; kind: "coins" | "signed" | "pct"
 const FIELDS: Record<Key, FieldMeta> = {
   enabled: { label: "ব্যালেন্স সিস্টেম চালু", help: "চালু থাকলে সব গেম ন্যায্য odds-এ চলে, আর ফেরতের হার “লাভের নিয়ম” অনুযায়ী নিজে থেকে ঠিক হয়। প্ল্যান, প্লেয়ারের জয়ের টার্গেট আর পুরনো নিয়ম তখন কাজ করে না।", kind: "bool" },
   pacing_mode: { label: "লাভের নিয়ম", help: "প্রতিদিন সামান্য লাভ: প্রতিটি দিন শেষে কোম্পানি মোট বেটের ছোট একটা অংশ রাখার চেষ্টা করে, বাকিটা প্লেয়াররা ফেরত পায়। দিনের মধ্যে কোম্পানি বেশি লাভে চলে গেলে প্লেয়াররা বেশি জেতে, প্লেয়াররা এগিয়ে গেলে কম। কোনো নির্দিষ্ট অঙ্ক লাগে না।", kind: "mode" },
-  target_margin_pct: { label: "দিনশেষে কোম্পানির লাভ (বেটের %)", help: "প্রতি 100 কয়েন বেটে কোম্পানি দিনশেষে গড়ে কত রাখবে। যেমন 3 মানে প্লেয়াররা গড়ে 97 ফেরত পায়। কম দিলে প্লেয়াররা বেশি জেতে।", kind: "margin" },
+  target_margin_pct: { label: "দিনশেষে কোম্পানির লাভ (বেটের %)", help: "প্রতি 100 কয়েন বেটে কোম্পানি দিনশেষে গড়ে কত রাখবে। যেমন 3 মানে প্লেয়াররা গড়ে 97 ফেরত পায়। কম দিলে প্লেয়াররা বেশি জেতে। ঋণাত্মক দিলে (যেমন -2) কোম্পানি ইচ্ছা করে লসে চলে, প্লেয়াররা গড়ে বেটের চেয়ে বেশি পায় (102)। দৈনিক লস সীমা তখনও খাটে।", kind: "margin" },
   use_round_cap: { label: "এক রাউন্ডে সর্বোচ্চ পেআউট সীমা", help: "বন্ধ থাকলে কোনো নির্দিষ্ট সর্বোচ্চ জয় নেই, যত বড়ই হোক জিততে পারে। শুধু দিনের লস সীমা কোম্পানিকে রক্ষা করে। চালু করলে প্রতিটি গেমের “রাউন্ডে সর্বোচ্চ পেআউট” খাটবে।", kind: "bool" },
   monthly_profit_target_coins: { label: "মাসিক লাভের লক্ষ্য", help: "এক মাসে কোম্পানি সব গেম মিলিয়ে মোট কত লাভ রাখবে। লক্ষ্যের আগে থাকলে প্লেয়ার বেশি ফেরত পায়, পিছিয়ে থাকলে কম।", kind: "coins" },
   global_daily_loss_limit_coins: { label: "দৈনিক সর্বোচ্চ লস (সব গেম মিলিয়ে)", help: "এক দিনে সব গেম মিলিয়ে কোম্পানির লস এর বেশি হবে না। সীমার কাছে গেলে শুধু বড় জয় বন্ধ হয়, ছোট জয় চলতে থাকে।", kind: "coins" },
@@ -56,7 +56,7 @@ const ADVANCED: Key[] = ["use_round_cap", "rtp_min_pct", "rtp_max_pct", "month_f
 const validate = (form: HouseBalanceSettings): Partial<Record<Key, string>> => {
   const errors: Partial<Record<Key, string>> = {};
   const pctOk = (value: number) => Number.isFinite(value) && value >= 80 && value <= 130;
-  if (!Number.isFinite(form.target_margin_pct) || form.target_margin_pct < 0 || form.target_margin_pct > 20) errors.target_margin_pct = "0 থেকে 20-এর মধ্যে দিন";
+  if (!Number.isFinite(form.target_margin_pct) || form.target_margin_pct < -10 || form.target_margin_pct > 20) errors.target_margin_pct = "-10 থেকে 20-এর মধ্যে দিন";
   if (!/^\d+$/.test(form.monthly_profit_target_coins)) errors.monthly_profit_target_coins = "পূর্ণ সংখ্যা দিন";
   if (!/^\d+$/.test(form.global_daily_loss_limit_coins)) errors.global_daily_loss_limit_coins = "পূর্ণ সংখ্যা দিন";
   if (!/^-?\d+$/.test(form.month_floor_coins)) errors.month_floor_coins = "পূর্ণ সংখ্যা দিন (ঋণাত্মক হতে পারে)";
@@ -145,7 +145,7 @@ export function BalanceSystem() {
               id={id}
               type="number"
               inputMode="decimal"
-              min={0}
+              min={-10}
               max={20}
               step={0.5}
               disabled={!canManage}
@@ -208,7 +208,9 @@ export function BalanceSystem() {
             ? data.config.rtp_override_pct !== null
               ? `এখন হাতে ঠিক করা ফেরতের হার ${formatPct(data.config.rtp_override_pct)} চলছে।`
               : savedDaily
-                ? `এখন প্লেয়াররা ${formatPct(pacing.rtp_in_use_pct, 2)} ফেরতের হারে খেলছে। লক্ষ্য: দিনশেষে কোম্পানি বেটের ${formatPct(data.config.target_margin_pct)} রাখবে, বাকিটা প্লেয়ারদের। হারটা প্রতি মিনিটে নিজে থেকে ঠিক হয়।`
+                ? data.config.target_margin_pct < 0
+                  ? `এখন প্লেয়াররা ${formatPct(pacing.rtp_in_use_pct, 2)} ফেরতের হারে খেলছে। লক্ষ্য: দিনশেষে প্লেয়াররা বেটের চেয়ে ${formatPct(-data.config.target_margin_pct)} বেশি পাবে, কোম্পানি ততটুকু লসে থাকবে (দৈনিক লস সীমার মধ্যে)। হারটা প্রতি মিনিটে নিজে থেকে ঠিক হয়।`
+                  : `এখন প্লেয়াররা ${formatPct(pacing.rtp_in_use_pct, 2)} ফেরতের হারে খেলছে। লক্ষ্য: দিনশেষে কোম্পানি বেটের ${formatPct(data.config.target_margin_pct)} রাখবে, বাকিটা প্লেয়ারদের। হারটা প্রতি মিনিটে নিজে থেকে ঠিক হয়।`
                 : `এখন প্লেয়াররা গড়ে ${formatPct(pacing.rtp_in_use_pct, 2)} ফেরত পাচ্ছে। মাসের লাভ লক্ষ্যের দিকে রাখতে এই হার প্রতি কয়েক মিনিটে নিজে থেকে বদলায়।`
             : `গেমগুলো এখন “নিয়ম সেটিং”-এর পুরনো ফেরতের হারে (${formatPct(pacing.rtp_in_use_pct)}) চলছে। চালু করলে ${formatPct(pacing.mode_rtp_pct, 2)} চলবে।`}
         </p>
