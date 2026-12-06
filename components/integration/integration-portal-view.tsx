@@ -463,28 +463,28 @@ export function IntegrationPortalView() {
     },
     "games": [
       {
-        "gameKey": "monk-wheel",
-        "name": "Monk Wheel (Tropical Fortune)",
-        "launchUrl": "${baseUrl}/games/monk-wheel",
-        "iconUrl": "${baseUrl}/icons/monk-wheel.png"
+        "gameKey": "greedy",
+        "name": "Greedy",
+        "launchUrl": "${baseUrl}/games/greedy",
+        "iconUrl": "${baseUrl}/icons/greedy.png"
       },
       {
-        "gameKey": "greedy",
-        "name": "Greedy Classic Wheel",
-        "launchUrl": "${baseUrl}/games/greedy",
-        "iconUrl": "${baseUrl}/assets/game-lobby/greedy.webp"
+        "gameKey": "greedy-classic",
+        "name": "Monkey Wheel",
+        "launchUrl": "${baseUrl}/games/greedy-classic",
+        "iconUrl": "${baseUrl}/icons/greedy-classic.png"
       },
       {
         "gameKey": "teen-patti",
-        "name": "Teen Patti Live",
+        "name": "Teen Patti Classic",
         "launchUrl": "${baseUrl}/games/teen-patti",
-        "iconUrl": "${baseUrl}/assets/game-lobby/teen-patti.webp"
+        "iconUrl": "${baseUrl}/icons/teen-patti.png"
       },
       {
         "gameKey": "lucky-77",
-        "name": "Lucky 77 Hi-Lo Dice",
+        "name": "Lucky 77",
         "launchUrl": "${baseUrl}/games/lucky-77",
-        "iconUrl": "${baseUrl}/assets/game-lobby/lucky-77.webp"
+        "iconUrl": "${baseUrl}/icons/lucky-77.png"
       }
     ]
   }
