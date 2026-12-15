@@ -22,7 +22,27 @@ import type {
   RecentRound,
   RoundResult,
   SnapshotRound,
+  SpecialResult,
 } from "@/types/greedy";
+
+/** Demo special rounds per game: the corner label and the options that win. */
+export type DemoSpecialType = "SALAD" | "PIZZA" | "FRUITS" | "JACKPOT";
+
+const DEMO_SPECIALS: Partial<Record<DemoGreedyKind, Array<{ type: DemoSpecialType; label: string; side: "left" | "right"; group: (options: DemoOption[]) => DemoOption[] }>>> = {
+  greedy: [
+    { type: "SALAD", label: "Salad", side: "left", group: (options) => options.filter((option) => ["TOMATO", "CABBAGE", "CORN", "CARROT"].includes(option.code)) },
+    { type: "PIZZA", label: "Pizza", side: "right", group: (options) => options.filter((option) => ["HOT_DOG", "KEBAB", "HAM", "STEAK"].includes(option.code)) },
+  ],
+  // Monk Wheel: the last option (Monkey Crown Gem) is the jackpot, the others are fruits.
+  "greedy-classic": [
+    { type: "FRUITS", label: "FRUITS", side: "left", group: (options) => [...options].sort((a, b) => a.display_order - b.display_order).slice(0, -1) },
+    { type: "JACKPOT", label: "JACKPOT", side: "right", group: (options) => [...options].sort((a, b) => a.display_order - b.display_order).slice(-1) },
+  ],
+};
+
+export function demoSpecialTypes(kind: DemoGreedyKind): DemoSpecialType[] {
+  return (DEMO_SPECIALS[kind] ?? []).map((item) => item.type);
+}
 
 type BetLanding = {
   id: string;
@@ -42,6 +62,8 @@ type EngineRound = {
   phaseEndsAt: number;
   startedAt: number;
   winnerIndex: number | null;
+  /** Special round: the whole group wins and the draw lands on a corner. */
+  special: SpecialResult | null;
   slotIndex: number | null;
   drawingStartedAt: number | null;
   revealAt: number | null;
@@ -77,6 +99,7 @@ function createRound(catalog: DemoGreedyCatalog, number: number, now: number): E
     phaseEndsAt: now + catalog.betting_duration_ms,
     startedAt: now,
     winnerIndex: null,
+    special: null,
     slotIndex: null,
     drawingStartedAt: null,
     revealAt: null,
@@ -87,7 +110,18 @@ function createRound(catalog: DemoGreedyCatalog, number: number, now: number): E
   };
 }
 
-function chooseWinner(catalog: DemoGreedyCatalog, round: EngineRound): void {
+function chooseWinner(catalog: DemoGreedyCatalog, round: EngineRound, forced: DemoSpecialType | null): void {
+  const special = forced ? DEMO_SPECIALS[catalog.kind]?.find((item) => item.type === forced) : undefined;
+  if (special) {
+    round.winnerIndex = null;
+    round.special = {
+      type: special.type,
+      label: special.label,
+      side: special.side,
+      winning_option_ids: special.group(catalog.options).map((option) => option.id),
+    };
+    return;
+  }
   const winnerIndex = pickWeightedIndex(catalog.options.map((option) => option.weight));
   round.winnerIndex = winnerIndex;
   const winner = catalog.options[winnerIndex];
@@ -128,9 +162,33 @@ function addAggregate(
 
 function buildRound(catalog: DemoGreedyCatalog, round: EngineRound): SnapshotRound {
   const options = catalog.options.map(publicOption);
-  const winner = round.winnerIndex === null ? null : options[round.winnerIndex] ?? null;
+  const special = round.special;
+  const winner: PublicOption | null = special
+    ? {
+        id: `special:${special.type}`,
+        code: special.type,
+        name: special.label,
+        image_url: null,
+        display_order: 0,
+        payout_numerator: "0",
+        payout_denominator: "1",
+      }
+    : round.winnerIndex === null ? null : options[round.winnerIndex] ?? null;
+  const winningIds = new Set(special ? special.winning_option_ids : winner ? [winner.id] : []);
   const revealAt = round.revealAt;
   const showDraw = round.phase === "drawing" || round.phase === "result_revealed";
+  // Top 3 across every winning option, each at its own multiplier.
+  const winnersByUser = new Map<string, { bettor: PublicBetAggregate; stake: bigint; payout: bigint; bets: number }>();
+  for (const bettor of round.bettors) {
+    if (!winningIds.has(bettor.option_id)) continue;
+    const option = options.find((item) => item.id === bettor.option_id);
+    if (!option) continue;
+    const entry = winnersByUser.get(bettor.user_id) ?? { bettor, stake: 0n, payout: 0n, bets: 0 };
+    entry.stake += BigInt(bettor.total_amount);
+    entry.payout += payoutAmount(BigInt(bettor.total_amount), option.payout_numerator, option.payout_denominator);
+    entry.bets += bettor.bet_count;
+    winnersByUser.set(bettor.user_id, entry);
+  }
   const result: RoundResult | null = winner && round.phase === "result_revealed" && revealAt
     ? {
         round_id: round.id,
@@ -138,24 +196,19 @@ function buildRound(catalog: DemoGreedyCatalog, round: EngineRound): SnapshotRou
         winning_option: winner,
         winning_option_index: round.winnerIndex ?? undefined,
         winning_slot_index: round.slotIndex ?? undefined,
-        top_winners: round.bettors
-          .filter((bettor) => bettor.option_id === winner.id)
-          .slice()
-          .sort((left, right) => (BigInt(right.total_amount) > BigInt(left.total_amount) ? 1 : -1))
+        special,
+        top_winners: [...winnersByUser.values()]
+          .sort((left, right) => (right.payout > left.payout ? 1 : right.payout < left.payout ? -1 : 0))
           .slice(0, 3)
-          .map((bettor, index) => ({
+          .map((entry, index) => ({
             rank: index + 1,
-            user_id: bettor.user_id,
-            display_name: bettor.display_name,
-            avatar_url: bettor.avatar_url,
-            winning_stake: bettor.total_amount,
-            total_payout: payoutAmount(
-              BigInt(bettor.total_amount),
-              winner.payout_numerator,
-              winner.payout_denominator,
-            ).toString(),
-            bet_count: bettor.bet_count,
-            first_bet_at: bettor.first_bet_at,
+            user_id: entry.bettor.user_id,
+            display_name: entry.bettor.display_name,
+            avatar_url: entry.bettor.avatar_url,
+            winning_stake: entry.stake.toString(),
+            total_payout: entry.payout.toString(),
+            bet_count: entry.bets,
+            first_bet_at: entry.bettor.first_bet_at,
           })),
       }
     : null;
@@ -194,6 +247,7 @@ function buildRound(catalog: DemoGreedyCatalog, round: EngineRound): SnapshotRou
     winning_slot_index: round.phase === "drawing" || round.phase === "result_revealed"
       ? round.slotIndex
       : null,
+    special: showDraw ? special : null,
     result,
   };
 }
@@ -249,6 +303,13 @@ export function useDemoGreedyGame(kind: DemoGreedyKind) {
   const walletVersionRef = useRef(1);
   const revealedRef = useRef<string | null>(null);
   const landingTimersRef = useRef(new Set<number>());
+  // Demo only: "next round = special", so testers need not wait a day.
+  const forcedSpecialRef = useRef<DemoSpecialType | null>(null);
+  const [forcedSpecial, setForcedSpecial] = useState<DemoSpecialType | null>(null);
+  const triggerSpecial = useCallback((type: DemoSpecialType | null) => {
+    forcedSpecialRef.current = type;
+    setForcedSpecial(type);
+  }, []);
 
   const publish = useCallback(() => {
     const round = roundRef.current;
@@ -274,24 +335,31 @@ export function useDemoGreedyGame(kind: DemoGreedyKind) {
   }, []);
 
   const settle = useCallback((round: EngineRound) => {
-    if (round.payoutApplied || round.winnerIndex === null) return;
+    if (round.payoutApplied || (round.winnerIndex === null && !round.special)) return;
     round.payoutApplied = true;
-    const winner = catalog.options[round.winnerIndex];
-    if (!winner) return;
-    const stake = round.myBets.reduce(
-      (total, bet) => (bet.option.id === winner.id ? total + BigInt(bet.amount) : total),
-      0n,
-    );
-    if (stake > 0n) {
-      const payout = payoutAmount(stake, winner.payout_numerator, winner.payout_denominator);
+    const winners = round.special
+      ? catalog.options.filter((option) => round.special!.winning_option_ids.includes(option.id))
+      : [catalog.options[round.winnerIndex!]].filter((option): option is DemoOption => Boolean(option));
+    if (!winners.length) return;
+    // Each winning option pays its own multiplier on that option's stake.
+    let payout = 0n;
+    for (const winner of winners) {
+      const stake = round.myBets.reduce(
+        (total, bet) => (bet.option.id === winner.id ? total + BigInt(bet.amount) : total),
+        0n,
+      );
+      if (stake > 0n) payout += payoutAmount(stake, winner.payout_numerator, winner.payout_denominator);
+    }
+    if (payout > 0n) {
       writeDemoBalance(readDemoBalance() + payout);
       walletVersionRef.current += 1;
       showToast("success", `Round payout: +${payout.toString()} coins`);
     }
     for (const bet of round.myBets) {
+      const winner = winners.find((option) => option.id === bet.option.id);
       bet.settlement = {
-        outcome: bet.option.id === winner.id ? "won" : "lost",
-        payout_amount: bet.option.id === winner.id
+        outcome: winner ? "won" : "lost",
+        payout_amount: winner
           ? payoutAmount(BigInt(bet.amount), winner.payout_numerator, winner.payout_denominator).toString()
           : "0",
         settled_at: new Date().toISOString(),
@@ -308,7 +376,9 @@ export function useDemoGreedyGame(kind: DemoGreedyKind) {
       return;
     }
     if (round.phase === "betting_locked") {
-      chooseWinner(catalog, round);
+      chooseWinner(catalog, round, forcedSpecialRef.current);
+      forcedSpecialRef.current = null;
+      setForcedSpecial(null);
       round.phase = "drawing";
       round.drawingStartedAt = now;
       round.revealAt = now + catalog.drawing_duration_ms;
@@ -531,5 +601,8 @@ export function useDemoGreedyGame(kind: DemoGreedyKind) {
     optionBetTotals,
     recover,
     placeBet,
+    demoSpecials: demoSpecialTypes(kind),
+    forcedSpecial,
+    triggerSpecial,
   };
 }

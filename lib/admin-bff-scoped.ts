@@ -92,3 +92,13 @@ export const GAME_OPS_ROUTES: Route[] = [
   { method: "POST", pattern: /^availability$/ },
   { method: "POST", pattern: /^cancel-current-round$/ },
 ];
+
+/** Special rounds (Greedy Salad/Pizza, Monk Wheel FRUITS/JACKPOT). */
+const SPECIAL_GAME = "(greedy|greedy-classic)";
+export const SPECIAL_ROUND_ROUTES: Route[] = [
+  { method: "GET", pattern: new RegExp(`^${SPECIAL_GAME}$`) },
+  { method: "GET", pattern: new RegExp(`^${SPECIAL_GAME}/history$`) },
+  { method: "POST", pattern: new RegExp(`^${SPECIAL_GAME}/preview$`) },
+  { method: "PUT", pattern: new RegExp(`^${SPECIAL_GAME}$`) },
+  { method: "POST", pattern: new RegExp(`^${SPECIAL_GAME}/trigger$`) },
+];

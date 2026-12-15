@@ -2,6 +2,7 @@ import { ApiError } from "@/lib/api";
 import type {
   GreedySnapshot,
   PublicBetAggregate,
+  PublicOption,
   RoundDrawingEvent,
   RoundLockedEvent,
   RoundResultEvent,
@@ -254,6 +255,7 @@ export function reconcileGreedySnapshot(params: {
         previousRound.result_ends_at ?? incomingRound.result_ends_at,
       winning_option_index:
         previousRound.winning_option_index ?? incomingRound.winning_option_index,
+      special: previousRound.special ?? incomingRound.special,
       winning_slot_index:
         previousRound.winning_slot_index ?? incomingRound.winning_slot_index,
       result: previousRound.result ?? incomingRound.result,
@@ -274,6 +276,7 @@ export function reconcileGreedySnapshot(params: {
         incomingRound.result_ends_at ?? previousRound.result_ends_at,
       winning_option_index:
         incomingRound.winning_option_index ?? previousRound.winning_option_index,
+      special: incomingRound.special ?? previousRound.special,
       winning_slot_index:
         incomingRound.winning_slot_index ?? previousRound.winning_slot_index,
       result: incomingRound.result ?? previousRound.result,
@@ -394,6 +397,7 @@ export function applyRoundDrawingEvent(
         typeof payload.winning_slot_index === "number"
           ? payload.winning_slot_index
           : current.round.winning_slot_index,
+      special: payload.special ?? current.round.special ?? null,
     },
   };
 }
@@ -407,9 +411,13 @@ export function applyRoundResultEvent(
   const targetRank = getPhaseRank("result_revealed", payload.phase_seq);
   if (targetRank < currentRank && current.round.result) return current;
 
-  const winningOption = current.round.options.find(
-    (option) => option.id === payload.winning_option.id,
-  );
+  // A special result names the corner label, not one of the round's options.
+  const special = payload.special ?? null;
+  const winningOption = special
+    ? payload.winning_option
+    : current.round.options.find(
+        (option) => option.id === payload.winning_option.id,
+      );
   if (!winningOption) return null;
 
   const winningOptionIndex =
@@ -439,11 +447,13 @@ export function applyRoundResultEvent(
         typeof payload.winning_slot_index === "number"
           ? payload.winning_slot_index
           : current.round.winning_slot_index,
+      special: special ?? current.round.special ?? null,
       result: {
         round_id: payload.round_id,
-        winning_option: { ...winningOption, ...payload.winning_option },
+        winning_option: { ...winningOption, ...payload.winning_option } as PublicOption,
         winning_slot_index: payload.winning_slot_index,
-        winning_option_index: winningOptionIndex,
+        winning_option_index: winningOptionIndex ?? undefined,
+        special,
         revealed_at: payload.revealed_at,
         top_winners: payload.top_winners ?? [],
       },
@@ -531,7 +541,7 @@ export function getCenterStageDisplay(params: {
 
   if (isPublicResult) {
     return {
-      label: "Winner",
+      label: round.result?.special ? `${round.result.special.label} round!` : "Winner",
       value: "✓",
       isBetting: false,
       isDrawing: false,

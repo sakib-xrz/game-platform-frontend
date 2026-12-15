@@ -16,6 +16,8 @@ import type { AdminApproval, AdminRoundSummary, GameSlug } from "@/types/admin";
 import type { GameDescriptor } from "./descriptors";
 import { ROUND_STATUS_BN } from "./shared";
 
+const SPECIAL_TYPE_BN: Record<string, string> = { SALAD: "সালাদ", PIZZA: "পিৎজা", FRUITS: "ফল", JACKPOT: "জ্যাকপট" };
+
 function PlayerLookup({ slug }: { slug: GameSlug }) {
   const [input, setInput] = useState("");
   const [userId, setUserId] = useState("");
@@ -71,7 +73,16 @@ export function RoundsTab({ slug }: { slug: GameSlug }) {
             columns={[
               { key: "round", header: "রাউন্ড", primary: true, cell: (row) => <span className="font-semibold">#{row.round_number}</span> },
               { key: "status", header: "অবস্থা", cell: (row) => <span className={cn("rounded-full px-2 py-0.5 text-sm", row.status === "cancelled" ? "bg-loss-soft text-loss" : "bg-paper")}>{ROUND_STATUS_BN[row.status] ?? row.status}</span> },
-              { key: "winner", header: "বিজয়ী", cell: (row) => row.result?.winning_option?.name ?? "—" },
+              {
+                key: "winner",
+                header: "বিজয়ী",
+                cell: (row) =>
+                  row.result?.special_type ? (
+                    <span className="rounded-full bg-coin-soft px-2 py-0.5 text-sm font-medium">স্পেশাল: {SPECIAL_TYPE_BN[row.result.special_type] ?? row.result.special_type}</span>
+                  ) : (
+                    row.result?.winning_option?.name ?? "—"
+                  ),
+              },
               { key: "bets", header: "বেট সংখ্যা", align: "right", cell: (row) => formatCount(row._count.bets) },
               { key: "when", header: "শুরু", cell: (row) => <span className="text-sm text-muted">{formatDateTime(row.betting_started_at)}</span> },
               { key: "reason", header: "বাতিলের কারণ", hideOnMobile: true, cell: (row) => row.cancellation_reason ?? "—" },

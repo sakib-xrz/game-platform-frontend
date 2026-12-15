@@ -7,11 +7,8 @@ import {
   ClassicOptionArtwork,
   getClassicOptionDisplayName,
 } from "@/lib/greedy-classic-art";
-import {
-  formatInteger,
-  formatMultiplier,
-  multiplyRational,
-} from "@/lib/format";
+import { formatInteger, formatMultiplier } from "@/lib/format";
+import { playerRoundPayout, SpecialArtwork, specialPresentation } from "@/lib/special-round";
 import { playerDisplayName } from "@/lib/player-display";
 import type { GreedySnapshot } from "@/types/greedy";
 
@@ -91,17 +88,15 @@ export function ClassicResultModal({
 
   const totals = useMemo(() => {
     const currentBets = snapshot.my_bets.filter((bet) => bet.round_id === round?.id);
-    const stake = currentBets.reduce((sum, bet) => sum + BigInt(bet.amount), 0n);
     const winningOption = round?.result?.winning_option;
+    // Normal round: one winning option. FRUITS: all 7 fruits. JACKPOT: only
+    // Monkey Crown Gem. Each winning bet at its own option's multiplier.
+    const { stake, winningStake, payout: calculatedPayout } = playerRoundPayout(currentBets, round?.result);
     if (!winningOption) return { stake, winningStake: 0n, payout: 0n };
-
-    const winningBets = currentBets.filter((bet) => bet.option.id === winningOption.id);
-    const winningStake = winningBets.reduce((sum, bet) => sum + BigInt(bet.amount), 0n);
-    const calculatedPayout = BigInt(multiplyRational(
-      winningStake.toString(),
-      winningOption.payout_numerator,
-      winningOption.payout_denominator,
-    ));
+    const winningIds = round?.result?.special
+      ? new Set(round.result.special.winning_option_ids)
+      : new Set([winningOption.id]);
+    const winningBets = currentBets.filter((bet) => winningIds.has(bet.option.id));
     const leaderboardPayout = round.result?.top_winners?.find(
       (winner) => winner.user_id === snapshot.wallet.user_id,
     )?.total_payout;
@@ -126,11 +121,11 @@ export function ClassicResultModal({
     ? Math.max(0, Math.ceil((clock.deadline - clock.now) / 1_000))
     : Math.ceil(displayMs / 1_000);
   const winner = result.winning_option;
-  const winnerName = getClassicOptionDisplayName(
-    winner.code,
-    winner.name,
-    winner.image_url,
-  );
+  const special = result.special ?? null;
+  const specialLook = special ? specialPresentation("greedy-classic", special) : null;
+  const winnerName = specialLook
+    ? `${specialLook.label} round`
+    : getClassicOptionDisplayName(winner.code, winner.name, winner.image_url);
   const multiplier = winner.payout_multiplier
     || formatMultiplier(winner.payout_numerator, winner.payout_denominator);
   const hasWon = totals.winningStake > 0n && totals.payout > 0n;
@@ -164,28 +159,40 @@ export function ClassicResultModal({
         <span className="gc-result__timer">{secondsLeft}s</span>
         <span className="gc-result__burst" aria-hidden="true" />
 
-        <div className="gc-result__winner-art">
-          <ClassicOptionArtwork
-            imageUrl={winner.image_url}
-            code={winner.code}
-            name={winnerName}
-            className="gc-result__winner-image"
-          />
+        <div className={`gc-result__winner-art${special ? " gc-result__winner-art--special" : ""}`}>
+          {special ? (
+            <SpecialArtwork game="greedy-classic" special={special} className="gc-result__winner-image" />
+          ) : (
+            <ClassicOptionArtwork
+              imageUrl={winner.image_url}
+              code={winner.code}
+              name={winnerName}
+              className="gc-result__winner-image"
+            />
+          )}
         </div>
 
-        <div className="gc-result__card">
+        <div className={`gc-result__card${special ? " gc-result__card--special" : ""}`}>
           <p className="gc-result__eyebrow" aria-live="polite">
             {hasWon ? "You win" : "Round result"}
           </p>
           <h3>{winnerName}</h3>
-          <p>Round {round.round_number} · {multiplier}</p>
+          <p>
+            {special
+              ? special.type === "JACKPOT"
+                ? `Special round · Round ${round.round_number} · only Monkey Crown Gem wins`
+                : `Special round · Round ${round.round_number} · all ${special.winning_option_ids.length} fruits win at their own multipliers`
+              : `Round ${round.round_number} · ${multiplier}`}
+          </p>
 
           <div className="gc-result__payout">
             <span>Your gross payout</span>
             <strong>{formatInteger(totals.payout)}</strong>
             <small>
               {hasWon
-                ? `${formatInteger(totals.winningStake)} winning stake × ${multiplier}`
+                ? special
+                  ? `${formatInteger(totals.winningStake)} winning stake across the ${specialLook?.label} items`
+                  : `${formatInteger(totals.winningStake)} winning stake × ${multiplier}`
                 : totals.stake > 0n
                   ? "Your selected items did not win this round"
                   : "You did not place a bet this round"}

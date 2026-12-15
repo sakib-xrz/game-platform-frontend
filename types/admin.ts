@@ -243,7 +243,10 @@ export type AdminRoundResult = {
   audit_hash: string;
   generated_at: string;
   revealed_at: string | null;
-  winning_option: AdminWinningOption;
+  /** Null for a special round (Greedy Salad/Pizza, Monk Wheel FRUITS/JACKPOT). */
+  winning_option: AdminWinningOption | null;
+  /** Set for a special round. */
+  special_type?: string | null;
 };
 
 export type AdminRoundSummary = Omit<AdminRound, "game_id" | "config_version_id"> & {
@@ -1036,4 +1039,71 @@ export type HouseBalanceDashboard = {
   };
   chart: Array<{ date: string; wagered: string; profit: string; rtp_pct: number | null; cumulative_profit: string; pace_profit: string }>;
   last_decisions: Array<{ game_code: Exclude<HouseProfitGameCode, "default">; mode: string | null; reason: string | null; decided_at: string | null }>;
+};
+
+/** Special rounds (Greedy Salad/Pizza, Monk Wheel FRUITS/JACKPOT). */
+export type SpecialRoundGame = "greedy" | "greedy-classic";
+
+export type SpecialRoundTypeInput = {
+  special_type: string;
+  expected_per_day: number;
+  option_codes: string[];
+};
+
+export type SpecialRoundGroupOption = {
+  option_id: string;
+  code: string;
+  name: string;
+  multiplier: string;
+  added_rtp_pct: number;
+  warning: boolean;
+};
+
+export type SpecialRoundTypeDescription = {
+  special_type: string;
+  label: string;
+  label_bn: string;
+  side: "left" | "right";
+  expected_per_day: number;
+  option_codes: string[];
+  probability_ppb: number;
+  per_round_pct: number;
+  one_in_rounds: number | null;
+  group: SpecialRoundGroupOption[];
+  max_added_rtp_pct: number;
+  warning: boolean;
+};
+
+export type SpecialRoundMoney = { settled_rounds: number; wagered: string; paid_out: string; house_profit: string };
+
+export type SpecialRoundTypeStatus = SpecialRoundTypeDescription & {
+  is_default: boolean;
+  updated_at: string | null;
+  fired_today: number;
+  fired_yesterday: number;
+  fired_today_rounds: Array<{ round_id: string; round_number: string; created_at: string; manual: boolean }>;
+  money_today: SpecialRoundMoney;
+  money_yesterday: SpecialRoundMoney;
+};
+
+export type SpecialRoundOverview = {
+  game_code: SpecialRoundGame;
+  rounds_per_day: number;
+  cycle_ms: number;
+  cycle_source: "observed" | "config";
+  limits: { max_expected_per_day: number; rtp_warning_pct: number };
+  manual_trigger_enabled: boolean;
+  pending_manual_triggers: Array<{ id: string; special_type: string; created_at: string }>;
+  options: Array<{ id: string; code: string; name: string; display_order: number; multiplier: string }>;
+  types: SpecialRoundTypeStatus[];
+};
+
+export type SpecialRoundPreview = {
+  valid: boolean;
+  errors: string[];
+  notes: string[];
+  rounds_per_day: number;
+  before: SpecialRoundTypeDescription[];
+  after: SpecialRoundTypeDescription[];
+  applies_from: "next_round";
 };

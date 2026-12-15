@@ -4,6 +4,7 @@ import {
   ClassicOptionArtwork,
   getClassicOptionDisplayName,
 } from "@/lib/greedy-classic-art";
+import { SpecialArtwork, specialPresentation } from "@/lib/special-round";
 import type { RecentRound } from "@/types/greedy";
 
 export function ClassicRecentResults({ history }: { history: RecentRound[] }) {
@@ -18,26 +19,29 @@ export function ClassicRecentResults({ history }: { history: RecentRound[] }) {
         {visible.length ? (
           visible.map((item, index) => {
             const option = item.result!.winning_option;
-            const displayName = getClassicOptionDisplayName(
-              option.code,
-              option.name,
-              option.image_url,
-            );
+            const special = item.result!.special ?? null;
+            const displayName = special
+              ? `${specialPresentation("greedy-classic", special).label} round`
+              : getClassicOptionDisplayName(option.code, option.name, option.image_url);
             return (
               <div
                 key={item.id}
                 title={`Round ${item.round_number}: ${displayName}`}
-                className="gc-history__item"
+                className={special ? "gc-history__item gc-history__item--special" : "gc-history__item"}
               >
                 {index === 0 ? (
                   <span className="gc-history__new">New</span>
                 ) : null}
-                <ClassicOptionArtwork
-                  imageUrl={option.image_url}
-                  code={option.code}
-                  name={displayName}
-                  className="gc-history__art"
-                />
+                {special ? (
+                  <SpecialArtwork game="greedy-classic" special={special} className="gc-history__art" />
+                ) : (
+                  <ClassicOptionArtwork
+                    imageUrl={option.image_url}
+                    code={option.code}
+                    name={displayName}
+                    className="gc-history__art"
+                  />
+                )}
               </div>
             );
           })

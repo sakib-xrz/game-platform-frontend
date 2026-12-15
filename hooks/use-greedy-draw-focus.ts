@@ -17,6 +17,8 @@ type DrawFocusArgs = {
   drawingStartedAt?: string | null;
   resultRevealAt?: string | null;
   serverOffsetMs?: number;
+  /** Special round: the draw lands on this corner label instead of an option. */
+  specialSide?: "left" | "right" | null;
 };
 
 /**
@@ -35,13 +37,19 @@ export function useGreedyDrawFocus({
   drawingStartedAt,
   resultRevealAt,
   serverOffsetMs = 0,
+  specialSide = null,
 }: DrawFocusArgs): number {
-  const drawStopIndex = resolveGreedyDrawStopIndex({
-    winningOptionIndex,
-    winnerId,
-    options,
-  });
-  const heldIndex = drawStopIndex !== null ? drawStopIndex : -1;
+  const drawStopIndex = specialSide
+    ? null
+    : resolveGreedyDrawStopIndex({
+        winningOptionIndex,
+        winnerId,
+        options,
+      });
+  const cornerIndex = specialSide
+    ? Math.min(optionCount, 8) + (specialSide === "right" ? 1 : 0)
+    : null;
+  const heldIndex = cornerIndex ?? (drawStopIndex !== null ? drawStopIndex : -1);
 
   const drawingMsRef = useRef(drawingMs);
   useEffect(() => {
@@ -58,6 +66,7 @@ export function useGreedyDrawFocus({
       drawingStartedAt,
       resultRevealAt,
       serverOffsetMs,
+      specialSide,
     }),
   );
 
@@ -75,6 +84,7 @@ export function useGreedyDrawFocus({
         drawingStartedAt,
         resultRevealAt,
         serverOffsetMs,
+        specialSide,
       });
       setDrawingIndex((prev) => (prev === next ? prev : next));
       frameId = window.requestAnimationFrame(tick);
@@ -90,6 +100,7 @@ export function useGreedyDrawFocus({
     drawingStartedAt,
     resultRevealAt,
     serverOffsetMs,
+    specialSide,
   ]);
 
   return isDrawing ? drawingIndex : heldIndex;

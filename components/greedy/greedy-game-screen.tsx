@@ -17,6 +17,7 @@ import {
 import { useCountdown } from "@/hooks/use-countdown";
 import { useGameSound } from "@/hooks/use-game-sound";
 import { useDemoGreedyGame } from "@/hooks/use-demo-greedy-game";
+import { DemoSpecialControls } from "@/components/greedy/demo-special-controls";
 import { useGreedyDrawFocus } from "@/hooks/use-greedy-draw-focus";
 import { useGreedyGame } from "@/hooks/use-greedy-game";
 import { formatInteger } from "@/lib/format";
@@ -29,6 +30,12 @@ import { BetOptionNode } from "@/components/greedy/bet-option-node";
 import { CenterStage } from "@/components/greedy/center-stage";
 import { ChipTray } from "@/components/greedy/chip-tray";
 import { RecentResults } from "@/components/greedy/recent-results";
+import {
+  SpecialArtwork,
+  specialCornerIndex,
+  specialPresentation,
+  winningOptionIds,
+} from "@/lib/special-round";
 import { ResultModal } from "@/components/greedy/result-modal";
 import { GreedyLeaderboardModal } from "@/components/greedy/greedy-leaderboard-modal";
 import { GameLoadingScreen } from "@/components/game-loading-screen";
@@ -192,6 +199,11 @@ export function DemoGreedyGameScreen() {
     <>
       <GreedyGameScreenView model={model} homeHref="/demo" />
       <span className="demo-mode-badge">DEMO</span>
+      <DemoSpecialControls
+        types={model.demoSpecials}
+        pending={model.forcedSpecial}
+        onTrigger={model.triggerSpecial}
+      />
     </>
   );
 }
@@ -311,7 +323,16 @@ function GreedyGameScreenView({
       ? "betting_locked"
       : snapshot.round.status;
   const winnerId = snapshot?.round?.result?.winning_option.id ?? null;
+  // Special round (Salad/Pizza): every option of the group wins and the draw
+  // lands on that corner label instead of an option.
+  const roundSpecial =
+    snapshot?.round?.result?.special ?? snapshot?.round?.special ?? null;
+  const winnerIds = useMemo(
+    () => winningOptionIds(snapshot?.round?.result),
+    [snapshot?.round?.result],
+  );
   const drawingFocusIndex = useGreedyDrawFocus({
+    specialSide: roundSpecial?.side ?? null,
     isDrawing,
     optionCount: options.length,
     durationMs:
@@ -362,10 +383,11 @@ function GreedyGameScreenView({
       ? Math.max(0, Date.now() + serverOffsetMs - revealedAtMs)
       : 0;
     if (resultAgeMs > LIVE_RESULT_SOUND_MAX_AGE_MS) return;
-    const winningOptionId = result.winning_option.id;
-    const playerWon =
-      (optionBetTotals.get(winningOptionId) ?? 0n) > 0n ||
-      (pendingOptionAmounts.get(winningOptionId) ?? 0n) > 0n;
+    const playerWon = [...winningOptionIds(result)].some(
+      (winningOptionId) =>
+        (optionBetTotals.get(winningOptionId) ?? 0n) > 0n ||
+        (pendingOptionAmounts.get(winningOptionId) ?? 0n) > 0n,
+    );
     playSound(playerWon ? "win" : "lose");
   }, [
     optionBetTotals,
@@ -533,9 +555,23 @@ function GreedyGameScreenView({
     (item) => item.result?.winning_option,
   );
   const latestResult = latestRound?.result?.winning_option;
-  const latestResultName = latestResult
-    ? getOptionDisplayName(latestResult.code, latestResult.name)
-    : null;
+  const latestSpecial = latestRound?.result?.special ?? null;
+  const latestResultName = latestSpecial
+    ? specialPresentation("greedy", latestSpecial).label
+    : latestResult
+      ? getOptionDisplayName(latestResult.code, latestResult.name)
+      : null;
+  const specialRevealed = Boolean(
+    snapshot.round?.result?.special && !isDrawing,
+  );
+  const cornerClass = (side: "left" | "right") =>
+    clsx(
+      drawingFocusIndex === specialCornerIndex(Math.min(options.length, 8), side) &&
+        "machine-kiosk--highlighted",
+      specialRevealed &&
+        snapshot.round?.result?.special?.side === side &&
+        "machine-kiosk--special-win",
+    );
 
   return (
     <main
@@ -621,14 +657,15 @@ function GreedyGameScreenView({
           aria-hidden="true"
         />
 
-        <div className="machine-kiosk machine-kiosk--left" aria-hidden="true">
+        <div className={clsx("machine-kiosk machine-kiosk--left", cornerClass("left"))} aria-hidden="true">
           <span>🥗</span>
           <small>Salad</small>
         </div>
-        <div className="machine-kiosk machine-kiosk--right" aria-hidden="true">
+        <div className={clsx("machine-kiosk machine-kiosk--right", cornerClass("right"))} aria-hidden="true">
           <span>🍕</span>
           <small>Pizza</small>
         </div>
+
 
         <div className="machine-rate px-2" aria-label="Single currency betting">
           <span className="game-coin" aria-hidden="true" /> 1 coin = 1 stake
@@ -644,7 +681,7 @@ function GreedyGameScreenView({
               top={position.top}
               myBet={(optionBetTotals.get(option.id) ?? 0n).toString()}
               pendingBet={(pendingOptionAmounts.get(option.id) ?? 0n).toString()}
-              winner={winnerId === option.id}
+              winner={winnerIds.has(option.id)}
               drawingHighlighted={drawingFocusIndex === index}
               disabled={!canBet}
               busy={pendingOptionIds.has(option.id)}
@@ -679,12 +716,28 @@ function GreedyGameScreenView({
           className={clsx(
             "machine-quick-bet",
             `machine-quick-bet--${bottomPanel.variant}`,
+            specialRevealed && "machine-quick-bet--special",
           )}
           role="status"
           aria-live="polite"
         >
-          <span>{bottomPanel.badge}</span>
-          <strong>{bottomPanel.cta}</strong>
+          {specialRevealed && snapshot.round?.result?.special ? (
+            <>
+              <span>
+                {specialPresentation("greedy", snapshot.round.result.special).emoji}{" "}
+                Special round
+              </span>
+              <strong>
+                {specialPresentation("greedy", snapshot.round.result.special).label} round! All{" "}
+                {snapshot.round.result.special.winning_option_ids.length} items win
+              </strong>
+            </>
+          ) : (
+            <>
+              <span>{bottomPanel.badge}</span>
+              <strong>{bottomPanel.cta}</strong>
+            </>
+          )}
         </div>
 
         {isDrawing && (
@@ -742,7 +795,13 @@ function GreedyGameScreenView({
 
         <div className="dashboard-ranking">
           <div className="dashboard-ranking__avatar">
-            {latestResult ? (
+            {latestSpecial ? (
+              <SpecialArtwork
+                game="greedy"
+                special={latestSpecial}
+                className="dashboard-ranking__art dashboard-ranking__art--special"
+              />
+            ) : latestResult ? (
               <OptionArtwork
                 imageUrl={latestResult.image_url}
                 code={latestResult.code}

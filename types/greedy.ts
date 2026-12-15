@@ -82,6 +82,15 @@ export type GreedyConfig = {
   chip_values: ChipValue[];
 };
 
+/** A special round: the draw lands on a corner label and the whole group wins. */
+export type SpecialResult = {
+  type: string;
+  label: string;
+  side: "left" | "right";
+  /** Every option in the winning group (each pays its own multiplier). */
+  winning_option_ids: string[];
+};
+
 export type RoundResult = {
   id?: string;
   round_id: string;
@@ -93,6 +102,8 @@ export type RoundResult = {
   winning_slot_index?: number;
   /** Greedy / Greedy Classic: 0-based option index the draw highlight lands on. */
   winning_option_index?: number;
+  /** Set for a special round; winning_option is then the special's label. */
+  special?: SpecialResult | null;
   top_winners: TopWinner[];
 };
 
@@ -126,6 +137,8 @@ export type SnapshotRound = {
   winning_option_index?: number | null;
   /** Lucky 77: published from drawing onward so the wheel can land on the slot. */
   winning_slot_index?: number | null;
+  /** Special round, published from drawing onward (like the stop index). */
+  special?: SpecialResult | null;
   result: RoundResult | null;
 };
 
@@ -266,6 +279,7 @@ export type RoundDrawingEvent = {
   winning_option_index?: number;
   /** Lucky 77: stop slot for wheel deceleration (winner identity still withheld). */
   winning_slot_index?: number;
+  special?: SpecialResult | null;
 };
 
 export type RoundResultEvent = {
@@ -275,7 +289,8 @@ export type RoundResultEvent = {
   phase_seq?: number;
   winning_option: WinningOption;
   winning_slot_index?: number;
-  winning_option_index?: number;
+  winning_option_index?: number | null;
+  special?: SpecialResult | null;
   revealed_at: string;
   result_ends_at?: string;
   top_winners: TopWinner[];

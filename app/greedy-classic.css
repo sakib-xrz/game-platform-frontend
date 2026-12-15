@@ -2596,3 +2596,32 @@
     display: none;
   }
 }
+
+/* ---- Special rounds (FRUITS / JACKPOT): corner label highlight and celebration ---- */
+.gc-kiosk--highlighted,
+.gc-kiosk--special-win {
+  z-index: 30;
+}
+.gc-kiosk--highlighted span,
+.gc-kiosk--special-win span {
+  border-color: #fff6b3;
+  background: linear-gradient(180deg, #f6c21b 0%, #b27706 100%);
+  color: #2b1600;
+  box-shadow: 0 0 calc(3 * var(--gc-u)) #ffd434;
+}
+.gc-kiosk--highlighted img {
+  transform: scale(1.12);
+}
+.gc-kiosk--special-win img {
+  animation: gc-special-corner-bounce 0.9s ease-in-out infinite;
+}
+.gc-history__item--special {
+  box-shadow: 0 0 0 2px #ffd434;
+}
+.gc-result__card--special .gc-result__eyebrow {
+  color: #b45309;
+}
+@keyframes gc-special-corner-bounce {
+  0%, 100% { transform: translateY(0) scale(1.08); }
+  50% { transform: translateY(calc(-1.2 * var(--gc-u))) scale(1.18); }
+}

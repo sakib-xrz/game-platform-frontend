@@ -4,8 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Crown, X } from "lucide-react";
 import { PlayerAvatar } from "@/components/greedy/player-avatar";
 import { getOptionDisplayName, OptionArtwork } from "@/lib/option-art";
-import { formatInteger, formatMultiplier, multiplyRational } from "@/lib/format";
+import { formatInteger, formatMultiplier } from "@/lib/format";
 import { playerDisplayName } from "@/lib/player-display";
+import { playerRoundPayout, SpecialArtwork, specialPresentation } from "@/lib/special-round";
 import type { GreedySnapshot } from "@/types/greedy";
 
 type ModalClock = {
@@ -82,19 +83,17 @@ export function ResultModal({
 
   const totals = useMemo(() => {
     const currentBets = snapshot.my_bets.filter((bet) => bet.round_id === round?.id);
-    const stake = currentBets.reduce((sum, bet) => sum + BigInt(bet.amount), 0n);
     const winningOption = round?.result?.winning_option;
+    // Normal round: one winning option. Special round: every option of the
+    // group, each at its own multiplier.
+    const { stake, winningStake, payout: calculatedPayout } = playerRoundPayout(currentBets, round?.result);
     if (!winningOption) {
       return { stake, winningStake: 0n, payout: 0n };
     }
-
-    const winningBets = currentBets.filter((bet) => bet.option.id === winningOption.id);
-    const winningStake = winningBets.reduce((sum, bet) => sum + BigInt(bet.amount), 0n);
-    const calculatedPayout = BigInt(multiplyRational(
-      winningStake.toString(),
-      winningOption.payout_numerator,
-      winningOption.payout_denominator,
-    ));
+    const winningIds = round?.result?.special
+      ? new Set(round.result.special.winning_option_ids)
+      : new Set([winningOption.id]);
+    const winningBets = currentBets.filter((bet) => winningIds.has(bet.option.id));
     const leaderboardPayout = round.result?.top_winners?.find(
       (winner) => winner.user_id === snapshot.wallet.user_id,
     )?.total_payout;
@@ -119,7 +118,11 @@ export function ResultModal({
     ? Math.max(0, Math.ceil((clock.deadline - clock.now) / 1000))
     : Math.ceil(displayMs / 1000);
   const winner = result.winning_option;
-  const winnerName = getOptionDisplayName(winner.code, winner.name);
+  const special = result.special ?? null;
+  const specialLook = special ? specialPresentation("greedy", special) : null;
+  const winnerName = specialLook
+    ? `${specialLook.label} round`
+    : getOptionDisplayName(winner.code, winner.name);
   const hasWon = totals.winningStake > 0n && totals.payout > 0n;
   const payoutLabel = formatInteger(totals.payout);
   const multiplier = winner.payout_multiplier
@@ -147,28 +150,38 @@ export function ResultModal({
         <div className="result-sheet__confetti result-sheet__confetti--left" aria-hidden="true">〰︎</div>
         <div className="result-sheet__confetti result-sheet__confetti--right" aria-hidden="true">⌁</div>
 
-        <div className="result-sheet__winner-art">
-          <OptionArtwork
-            imageUrl={winner.image_url}
-            code={winner.code}
-            name={winnerName}
-            className="result-sheet__winner-image"
-          />
+        <div className={`result-sheet__winner-art${special ? " result-sheet__winner-art--special" : ""}`}>
+          {special ? (
+            <SpecialArtwork game="greedy" special={special} className="result-sheet__winner-image result-sheet__winner-image--special" />
+          ) : (
+            <OptionArtwork
+              imageUrl={winner.image_url}
+              code={winner.code}
+              name={winnerName}
+              className="result-sheet__winner-image"
+            />
+          )}
         </div>
 
-        <div className={`result-card${hasWon ? " result-card--win" : ""}`}>
+        <div className={`result-card${hasWon ? " result-card--win" : ""}${special ? " result-card--special" : ""}`}>
           <p className="result-card__eyebrow" aria-live="polite">
             {hasWon ? "YOU WIN" : "ROUND RESULT"}
           </p>
           <h3>{winnerName}</h3>
-          <p className="result-card__round">Round {round.round_number} winning item · {multiplier}</p>
+          <p className="result-card__round">
+            {special
+              ? `Special round · Round ${round.round_number} · all ${special.winning_option_ids.length} ${special.winning_option_ids.length === 1 ? "item wins" : "items win"} at their own multipliers`
+              : `Round ${round.round_number} winning item · ${multiplier}`}
+          </p>
 
           <div className="result-card__payout">
             <span>Your gross payout</span>
             <strong><span className="game-gem" aria-hidden="true">◆</span>{payoutLabel}</strong>
             <small>
               {hasWon
-                ? `${formatInteger(totals.winningStake)} winning stake × ${multiplier}`
+                ? special
+                  ? `${formatInteger(totals.winningStake)} winning stake across the ${specialLook?.label} items`
+                  : `${formatInteger(totals.winningStake)} winning stake × ${multiplier}`
                 : totals.stake > 0n
                   ? "Your selected items did not win this round"
                   : "You did not place a bet this round"}

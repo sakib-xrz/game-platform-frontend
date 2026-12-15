@@ -350,6 +350,20 @@ export const adminClient = {
     requestRestore: (gameCode: string, auditLogId: string, reason: string) =>
       adminFetch<import("@/types/admin").HouseProfitChangeResult>(`/house-profit/config/${encodeURIComponent(gameCode)}/restore`, { method: "POST", body: JSON.stringify({ audit_log_id: auditLogId, reason }) }),
   },
+  specialRounds: {
+    overview: (game: import("@/types/admin").SpecialRoundGame) =>
+      adminFetch<import("@/types/admin").SpecialRoundOverview>(`/special-rounds/${encodeURIComponent(game)}`),
+    history: (game: import("@/types/admin").SpecialRoundGame) =>
+      adminFetch<import("@/types/admin").HouseProfitHistoryEntry[]>(`/special-rounds/${encodeURIComponent(game)}/history`),
+    /** Shows the effect of new settings; saves nothing. */
+    preview: (game: import("@/types/admin").SpecialRoundGame, types: import("@/types/admin").SpecialRoundTypeInput[]) =>
+      adminFetch<import("@/types/admin").SpecialRoundPreview>(`/special-rounds/${encodeURIComponent(game)}/preview`, { method: "POST", body: JSON.stringify({ types }) }),
+    update: (game: import("@/types/admin").SpecialRoundGame, payload: { types: import("@/types/admin").SpecialRoundTypeInput[]; reason: string }) =>
+      adminFetch<import("@/types/admin").SpecialRoundOverview>(`/special-rounds/${encodeURIComponent(game)}`, { method: "PUT", body: JSON.stringify(payload) }),
+    /** Demo/staging only (super admins): the next round becomes this special. */
+    trigger: (game: import("@/types/admin").SpecialRoundGame, payload: { special_type: string; reason: string }) =>
+      adminFetch<{ id: string; special_type: string; created_at: string }>(`/special-rounds/${encodeURIComponent(game)}/trigger`, { method: "POST", body: JSON.stringify(payload) }),
+  },
   houseBalance: {
     dashboard: () => adminFetch<import("@/types/admin").HouseBalanceDashboard>("/house-profit/balance"),
     update: (payload: { config: Partial<import("@/types/admin").HouseBalanceSettings>; reason: string }) =>

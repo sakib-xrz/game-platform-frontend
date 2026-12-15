@@ -92,7 +92,9 @@ export function BetOptionNode({
               : drawingHighlighted
                 ? 38
                 : winner
-                  ? 40
+                  ? // Several winners (special rounds): a lower node sits above
+                    // the one up-right of it, so every "Win" badge stays visible.
+                    40 + Math.min(4, Math.floor(top / 15))
                   : isPending
                     ? 27
                     : hasBet

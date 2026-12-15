@@ -23,6 +23,7 @@ export function greedyDrawFocusIndex({
   drawingStartedAt,
   resultRevealAt,
   serverOffsetMs,
+  specialSide,
 }: {
   isDrawing: boolean;
   optionCount: number;
@@ -32,6 +33,11 @@ export function greedyDrawFocusIndex({
   drawingStartedAt?: string | null;
   resultRevealAt?: string | null;
   serverOffsetMs?: number;
+  /**
+   * Special round: after the laps the highlight leaves the options and lands
+   * on a corner label, returned as index count (left) or count + 1 (right).
+   */
+  specialSide?: "left" | "right" | null;
 }): number {
   if (!isDrawing || optionCount <= 0) return -1;
   const count = Math.min(optionCount, MAX_WHEEL_OPTIONS);
@@ -64,6 +70,16 @@ export function greedyDrawFocusIndex({
   }
 
   const progress = Math.min(1, Math.max(0, elapsedMs / totalDuration));
+
+  if (specialSide) {
+    const corner = count + (specialSide === "right" ? 1 : 0);
+    if (progress >= 1 || totalDuration - elapsedMs < 180) return corner;
+    const laps = Math.max(2, Math.floor(totalDuration / 900));
+    const totalSteps = laps * count + count;
+    const eased = 1 - Math.pow(1 - progress, 2.0);
+    const currentStep = Math.min(totalSteps, Math.floor(eased * (totalSteps + 0.999)));
+    return currentStep >= totalSteps ? corner : currentStep % count;
+  }
 
   if (normalizedStop !== null) {
     if (progress >= 1 || totalDuration - elapsedMs < 180) {

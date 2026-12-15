@@ -16,8 +16,10 @@ import { ClassicTutorialGuide } from "@/components/greedy-classic/classic-tutori
 import { useCountdown } from "@/hooks/use-countdown";
 import { useGameSound } from "@/hooks/use-game-sound";
 import { useDemoGreedyGame } from "@/hooks/use-demo-greedy-game";
+import { DemoSpecialControls } from "@/components/greedy/demo-special-controls";
 import { useGreedyClassicGame } from "@/hooks/use-greedy-classic-game";
 import { useGreedyDrawFocus } from "@/hooks/use-greedy-draw-focus";
+import { specialCornerIndex, specialPresentation, winningOptionIds } from "@/lib/special-round";
 import { formatCompactAmount, formatInteger, formatMultiplier } from "@/lib/format";
 import { ClassicOptionArtwork, getClassicOptionDisplayName } from "@/lib/greedy-classic-art";
 import { usePlayerHref } from "@/hooks/use-player-href";
@@ -51,6 +53,11 @@ export function DemoGreedyClassicGameScreen() {
     <>
       <GreedyClassicGameScreenView model={model} homeHref="/demo" />
       <span className="demo-mode-badge">DEMO</span>
+      <DemoSpecialControls
+        types={model.demoSpecials}
+        pending={model.forcedSpecial}
+        onTrigger={model.triggerSpecial}
+      />
     </>
   );
 }
@@ -193,7 +200,16 @@ function GreedyClassicGameScreenView({
     serverOffsetMs,
   );
   const winnerId = snapshot?.round?.result?.winning_option.id ?? null;
+  // Special round (FRUITS/JACKPOT): the whole group wins and the draw lands
+  // on that corner label. JACKPOT's group is only Monkey Crown Gem.
+  const roundSpecial =
+    snapshot?.round?.result?.special ?? snapshot?.round?.special ?? null;
+  const winnerIds = useMemo(
+    () => winningOptionIds(snapshot?.round?.result),
+    [snapshot?.round?.result],
+  );
   const drawingFocusIndex = useGreedyDrawFocus({
+    specialSide: roundSpecial?.side ?? null,
     isDrawing,
     optionCount: options.length,
     durationMs:
@@ -244,10 +260,11 @@ function GreedyClassicGameScreenView({
       ? Math.max(0, Date.now() + serverOffsetMs - revealedAtMs)
       : 0;
     if (resultAgeMs > LIVE_RESULT_SOUND_MAX_AGE_MS) return;
-    const winningOptionId = result.winning_option.id;
-    const playerWon =
-      (optionBetTotals.get(winningOptionId) ?? 0n) > 0n ||
-      (pendingOptionAmounts.get(winningOptionId) ?? 0n) > 0n;
+    const playerWon = [...winningOptionIds(result)].some(
+      (winningOptionId) =>
+        (optionBetTotals.get(winningOptionId) ?? 0n) > 0n ||
+        (pendingOptionAmounts.get(winningOptionId) ?? 0n) > 0n,
+    );
     playSound(playerWon ? "win" : "lose");
   }, [
     optionBetTotals,
@@ -436,6 +453,16 @@ function GreedyClassicGameScreenView({
         ]
       : snapshot.recent_history;
 
+  const specialRevealed = Boolean(snapshot.round?.result?.special && !isDrawing);
+  const cornerClass = (side: "left" | "right") =>
+    clsx(
+      drawingFocusIndex === specialCornerIndex(Math.min(options.length, 8), side) &&
+        "gc-kiosk--highlighted",
+      specialRevealed &&
+        snapshot.round?.result?.special?.side === side &&
+        "gc-kiosk--special-win",
+    );
+
   return (
     <main data-game-shell className="mobile-canvas gc-shell">
       <header className="gc-toolbar safe-top">
@@ -561,7 +588,7 @@ function GreedyClassicGameScreenView({
                 (optionBetTotals.get(option.id) ?? 0n) +
                 (pendingOptionAmounts.get(option.id) ?? 0n)
               ).toString()}
-              winner={winnerId === option.id}
+              winner={winnerIds.has(option.id)}
               drawingHighlighted={drawingFocusIndex === index}
               disabled={!canBet}
               busy={pendingOptionIds.has(option.id)}
@@ -581,16 +608,23 @@ function GreedyClassicGameScreenView({
           serverOffsetMs={serverOffsetMs}
         />
 
-        <div className="gc-kiosk gc-kiosk--salad" aria-hidden="true">
+        <div className={clsx("gc-kiosk gc-kiosk--salad", cornerClass("left"))} aria-hidden="true">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/assets/greedy-classic/salad.png" alt="" />
           <span>FRUITS</span>
         </div>
-        <div className="gc-kiosk gc-kiosk--pizza" aria-hidden="true">
+        <div className={clsx("gc-kiosk gc-kiosk--pizza", cornerClass("right"))} aria-hidden="true">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/assets/greedy-classic/pizza.png" alt="" />
           <span>JACKPOT</span>
         </div>
+        {specialRevealed && snapshot.round?.result?.special ? (
+          <span className="sr-only" role="status">
+            {snapshot.round.result.special.type === "JACKPOT"
+              ? "JACKPOT round! Monkey Crown Gem wins"
+              : `${specialPresentation("greedy-classic", snapshot.round.result.special).label} round! All ${snapshot.round.result.special.winning_option_ids.length} fruits win`}
+          </span>
+        ) : null}
 
         {isDrawing ? (
           <span className="gc-arena__draw-dimmer" aria-hidden="true" />

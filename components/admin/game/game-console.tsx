@@ -20,6 +20,7 @@ import { RUNTIME_STATUS_BN, ROUND_STATUS_BN } from "./shared";
 import { AlertsTab, HistoryTab, RoundsTab } from "./ops-tabs";
 import { SettingsTab } from "./settings-tab";
 import { SummaryTab } from "./summary-tab";
+import { SpecialRoundsTab } from "./special-rounds-tab";
 
 /** One console for every game: status and controls on top, details in tabs. */
 export function GameConsole({ slug }: { slug: GameSlug }) {
@@ -86,6 +87,7 @@ export function GameConsole({ slug }: { slug: GameSlug }) {
     { value: "summary", label: "সারাংশ", content: <SummaryTab game={game} runtime={rt} /> },
     { value: "settings", label: "সেটিং", content: <SettingsTab game={game} activeConfigId={rt.active_config_version_id} /> },
     ...(can["round.read"] ? [{ value: "rounds", label: "রাউন্ড", content: <RoundsTab slug={slug} /> }] : []),
+    ...(slug === "greedy" || slug === "greedy-classic" ? [{ value: "special", label: "স্পেশাল রাউন্ড", content: <SpecialRoundsTab game={slug} /> }] : []),
     ...(can["ops.read"] ? [{ value: "alerts", label: "অ্যালার্ট", content: <AlertsTab slug={slug} /> }] : []),
     ...(can["audit.read"] || can["approval.read"] ? [{ value: "history", label: "ইতিহাস", content: <HistoryTab game={game} /> }] : []),
   ];

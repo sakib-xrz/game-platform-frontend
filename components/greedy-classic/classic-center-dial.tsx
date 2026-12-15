@@ -37,7 +37,7 @@ export function ClassicCenterDial({
     label = "Drawing winner";
     value = `${Math.max(1, seconds(drawingMs))}s`;
   } else if (winner) {
-    eyebrow = "Winning item";
+    eyebrow = round?.result?.special ? "Special round" : "Winning item";
     label = getClassicOptionDisplayName(
       winner.code,
       winner.name,

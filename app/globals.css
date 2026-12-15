@@ -5352,3 +5352,84 @@ body:has(.game-select-page) {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---- Special rounds (Salad / Pizza): corner label highlight and celebration ---- */
+.machine-kiosk--highlighted,
+.machine-kiosk--special-win {
+  z-index: 40;
+}
+.machine-kiosk--highlighted small,
+.machine-kiosk--special-win small {
+  background: #fff3b0;
+  box-shadow: 0 0 0 calc(0.5 * var(--gm-u)) #ffe066, 0 0 calc(4 * var(--gm-u)) #ffd21f;
+}
+.machine-kiosk--highlighted span {
+  transform: scale(1.15);
+}
+.machine-kiosk--special-win span {
+  animation: special-corner-bounce 0.9s ease-in-out infinite;
+}
+.machine-quick-bet--special {
+  background: linear-gradient(180deg, #fff1a8, #ffc21f) !important;
+  color: #3b1d05 !important;
+  animation: special-banner-pop 0.45s ease-out both;
+}
+.dashboard-result-icon--special {
+  box-shadow: 0 0 0 2px #ffd21f;
+}
+.dashboard-result-icon__art--special,
+.dashboard-ranking__art--special {
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  line-height: 1;
+}
+.result-sheet__winner-image--special {
+  display: grid;
+  place-items: center;
+  font-size: 64px;
+  line-height: 1;
+}
+.result-card--special .result-card__eyebrow {
+  color: #b45309;
+}
+@keyframes special-corner-bounce {
+  0%, 100% { transform: translateY(0) scale(1.1); }
+  50% { transform: translateY(calc(-1.2 * var(--gm-u))) scale(1.2); }
+}
+@keyframes special-banner-pop {
+  from { opacity: 0.4; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* Demo only: "next draw = special" buttons. */
+.demo-special-controls {
+  position: fixed;
+  z-index: 80;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  left: 50%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: min(96vw, 520px);
+  padding: 6px 8px;
+  border-radius: 14px;
+  background: rgba(20, 16, 8, 0.82);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  transform: translateX(-50%);
+}
+.demo-special-controls button {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f3ae21;
+  color: #1a1408;
+  font-weight: 900;
+}
+.demo-special-controls button[aria-pressed="true"] {
+  background: #fff;
+  outline: 2px solid #f3ae21;
+}

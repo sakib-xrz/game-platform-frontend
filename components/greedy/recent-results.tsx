@@ -1,4 +1,5 @@
 import { getOptionDisplayName, OptionArtwork } from "@/lib/option-art";
+import { SpecialArtwork, specialPresentation } from "@/lib/special-round";
 import type { RecentRound } from "@/types/greedy";
 
 export function RecentResults({ history }: { history: RecentRound[] }) {
@@ -10,20 +11,27 @@ export function RecentResults({ history }: { history: RecentRound[] }) {
       <div className="dashboard-results__list">
         {visible.length ? visible.map((item, index) => {
           const option = item.result!.winning_option;
-          const displayName = getOptionDisplayName(option.code, option.name);
+          const special = item.result!.special ?? null;
+          const displayName = special
+            ? `${specialPresentation("greedy", special).label} round`
+            : getOptionDisplayName(option.code, option.name);
           return (
             <div
               key={item.id}
               title={`Round ${item.round_number}: ${displayName}`}
-              className="dashboard-result-icon"
+              className={special ? "dashboard-result-icon dashboard-result-icon--special" : "dashboard-result-icon"}
             >
               {index === 0 && <span>New</span>}
-              <OptionArtwork
-                imageUrl={option.image_url}
-                code={option.code}
-                name={displayName}
-                className="dashboard-result-icon__art"
-              />
+              {special ? (
+                <SpecialArtwork game="greedy" special={special} className="dashboard-result-icon__art dashboard-result-icon__art--special" />
+              ) : (
+                <OptionArtwork
+                  imageUrl={option.image_url}
+                  code={option.code}
+                  name={displayName}
+                  className="dashboard-result-icon__art"
+                />
+              )}
             </div>
           );
         }) : (
