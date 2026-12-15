@@ -100,7 +100,11 @@ export type SnapshotRound = {
   id: string;
   config_version_id: string;
   round_number: string;
+  /** 1-based round number within the round's Asia/Dhaka calendar day. */
+  daily_round_number?: number;
   status: RoundStatus;
+  /** Monotonic server phase sequence within a round. */
+  phase_seq?: number;
   betting_duration_ms: number;
   lock_duration_ms: number;
   drawing_duration_ms: number;
@@ -110,8 +114,11 @@ export type SnapshotRound = {
   max_round_bet: string;
   betting_started_at: string | null;
   betting_ends_at: string | null;
+  locked_at?: string | null;
+  lock_ends_at?: string | null;
   drawing_started_at: string | null;
   result_reveal_at: string | null;
+  result_ends_at?: string | null;
   options: PublicOption[];
   chip_values: ChipValue[];
   bettors: PublicBetAggregate[];
@@ -165,6 +172,11 @@ export type RecentRound = {
   result: RoundResult | null;
 };
 
+export type BettingBlockedInfo = {
+  code: string;
+  reason: string;
+} | null;
+
 export type GreedySnapshot = {
   server_time: string;
   game: {
@@ -176,6 +188,8 @@ export type GreedySnapshot = {
     status: RuntimeStatus;
     revision: string;
   };
+  /** Non-null when betting is known to be disabled/locked for this player. */
+  betting_blocked?: BettingBlockedInfo;
   /** Present for fixed-layout wheel games such as Lucky 77. */
   slot_map?: string[];
   active_config: GreedyConfig;
@@ -225,6 +239,8 @@ export type RoundOpenedEvent = {
   event_id: string;
   round_id: string;
   round_number: string;
+  daily_round_number?: number;
+  phase_seq?: number;
   betting_started_at: string;
   betting_ends_at: string;
   options: PublicOption[];
@@ -234,12 +250,17 @@ export type RoundOpenedEvent = {
 export type RoundLockedEvent = {
   event_id: string;
   round_id: string;
+  round_number?: string;
+  phase_seq?: number;
   locked_at: string;
+  lock_ends_at?: string;
 };
 
 export type RoundDrawingEvent = {
   event_id: string;
   round_id: string;
+  round_number?: string;
+  phase_seq?: number;
   drawing_started_at: string;
   result_reveal_at: string;
   winning_option_index?: number;
@@ -250,11 +271,22 @@ export type RoundDrawingEvent = {
 export type RoundResultEvent = {
   event_id: string;
   round_id: string;
+  round_number?: string;
+  phase_seq?: number;
   winning_option: WinningOption;
   winning_slot_index?: number;
   winning_option_index?: number;
   revealed_at: string;
+  result_ends_at?: string;
   top_winners: TopWinner[];
+};
+
+export type RoundClosedEvent = {
+  event_id?: string;
+  round_id: string;
+  round_number?: string;
+  phase_seq?: number;
+  closed_at?: string;
 };
 
 export type WalletBalanceEvent = {

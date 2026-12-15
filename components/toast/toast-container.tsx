@@ -39,11 +39,12 @@ export function ToastContainer({ className }: { className?: string }) {
         key={activeToast.id}
         role={isError ? "alert" : "status"}
         className={clsx(
-          "toast-in pointer-events-auto flex max-w-[calc(100vw-32px)] items-center gap-2 rounded-full border px-4 py-2.5 text-center text-[12px] font-extrabold shadow-2xl backdrop-blur-md select-none",
+          "toast-in pointer-events-auto flex max-w-[min(420px,calc(100vw-24px))] items-center gap-2.5 border px-4 py-2.5 text-[12px] font-extrabold shadow-2xl backdrop-blur-md select-none",
+          isError || activeToast.persistent ? "rounded-2xl text-left" : "rounded-full text-center",
           activeToast.kind === "success" &&
             "border-emerald-400/40 bg-[#083520]/95 text-emerald-100 shadow-[0_10px_30px_rgba(4,120,87,0.45)]",
           activeToast.kind === "error" &&
-            "border-rose-400/40 bg-[#420c17]/95 text-rose-100 shadow-[0_10px_30px_rgba(225,29,72,0.45)]",
+            "border-rose-400/50 bg-[#420c17]/97 text-rose-100 shadow-[0_10px_30px_rgba(225,29,72,0.5)]",
           activeToast.kind === "info" &&
             "border-sky-400/40 bg-[#0b2746]/95 text-sky-100 shadow-[0_10px_30px_rgba(14,165,233,0.45)]",
           activeToast.kind === "warning" &&
@@ -51,14 +52,16 @@ export function ToastContainer({ className }: { className?: string }) {
         )}
       >
         <ToastIcon kind={activeToast.kind} />
-        <span className="line-clamp-2 leading-snug">{activeToast.message}</span>
+        <span className={clsx("leading-snug", !isError && !activeToast.persistent && "line-clamp-2")}>
+          {activeToast.message}
+        </span>
         <button
           type="button"
           onClick={() => toast.dismiss(activeToast.id)}
-          className="ml-1 -mr-1 inline-flex size-4 shrink-0 items-center justify-center rounded-full opacity-70 transition-opacity hover:opacity-100 focus:outline-none"
+          className="ml-1 -mr-1.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-white/10 opacity-85 transition-opacity hover:bg-white/20 hover:opacity-100 focus:outline-none"
           aria-label="Dismiss notification"
         >
-          <X className="size-3" aria-hidden="true" />
+          <X className="size-3.5" aria-hidden="true" />
         </button>
       </div>
     </div>

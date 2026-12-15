@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   House,
+  Lock,
   RefreshCw,
   ShieldCheck,
   Trophy,
@@ -19,6 +20,10 @@ import { useDemoGreedyGame } from "@/hooks/use-demo-greedy-game";
 import { useGreedyDrawFocus } from "@/hooks/use-greedy-draw-focus";
 import { useGreedyGame } from "@/hooks/use-greedy-game";
 import { formatInteger } from "@/lib/format";
+import {
+  formatGreedyHeaderRoundLabel,
+  getBottomPanelCopy,
+} from "@/lib/greedy-phase";
 import { getOptionDisplayName, OptionArtwork } from "@/lib/option-art";
 import { BetOptionNode } from "@/components/greedy/bet-option-node";
 import { CenterStage } from "@/components/greedy/center-stage";
@@ -30,7 +35,7 @@ import { GameLoadingScreen } from "@/components/game-loading-screen";
 import { sendGameClose, sendGameRecharge, onHostWalletUpdate } from "@/lib/game-bridge";
 import { useGameBoot } from "@/components/game-boot-provider";
 import { usePlayerHref } from "@/hooks/use-player-href";
-import type { PublicBetAggregate, PublicOption } from "@/types/greedy";
+import type { PublicBetAggregate, PublicOption, RoundStatus } from "@/types/greedy";
 
 const LIVE_RESULT_SOUND_MAX_AGE_MS = 2_000;
 
@@ -205,6 +210,9 @@ function GreedyGameScreenView({
     pendingOptionIds,
     pendingOptionAmounts,
     pendingBetTotal,
+    isPlacingBet,
+    walletLockReason,
+    dismissWalletLock,
     connected,
     serverOffsetMs,
     fatalError,
@@ -229,7 +237,7 @@ function GreedyGameScreenView({
 
   useEffect(() => {
     return onHostWalletUpdate(() => {
-      void recover();
+      void recover("host-wallet");
     });
   }, [recover]);
 
@@ -275,12 +283,8 @@ function GreedyGameScreenView({
     return disabled;
   }, [chips, pendingBetTotal, roundBetTotal, snapshot]);
 
-  const optimisticWalletBalance = snapshot
-    ? BigInt(snapshot.wallet.balance) > pendingBetTotal
-      ? BigInt(snapshot.wallet.balance) - pendingBetTotal
-      : 0n
-    : 0n;
-  const optimisticRoundBetTotal = BigInt(roundBetTotal) + pendingBetTotal;
+  const confirmedWalletBalance = snapshot ? BigInt(snapshot.wallet.balance) : 0n;
+  const confirmedRoundBetTotal = BigInt(roundBetTotal);
   const effectiveSelectedChip = chips.some(
     (chip) =>
       chip.amount === selectedChip && !disabledChipAmounts.has(chip.amount),
@@ -300,6 +304,12 @@ function GreedyGameScreenView({
       : null,
     serverOffsetMs,
   );
+  const effectivePhase: RoundStatus | null = !snapshot?.round
+    ? null
+    : snapshot.round.status === "betting_open" &&
+        (!snapshot.round.betting_ends_at || bettingRemainingMs <= 0)
+      ? "betting_locked"
+      : snapshot.round.status;
   const winnerId = snapshot?.round?.result?.winning_option.id ?? null;
   const drawingFocusIndex = useGreedyDrawFocus({
     isDrawing,
@@ -405,11 +415,6 @@ function GreedyGameScreenView({
     return ids.size;
   }, [snapshot?.round?.bettors]);
 
-  const canBet =
-    snapshot?.game.status === "active" &&
-    snapshot?.round?.status === "betting_open" &&
-    bettingRemainingMs > 0 &&
-    Boolean(effectiveSelectedChip);
   const runtimeHeld = snapshot?.runtime.status !== "running";
   const gameUnavailable = Boolean(
     snapshot && snapshot.game.status !== "active",
@@ -422,10 +427,31 @@ function GreedyGameScreenView({
   const fullHold = Boolean(operatorHeld && !roundStillFinishing);
   const fullHoldVisible = fullHold && !resultModalOpen;
 
-  const roundLabel = useMemo(() => {
-    const roundNumber = snapshot?.round?.round_number;
-    return roundNumber ? `Today’s ${roundNumber} Round` : "Today’s Round";
-  }, [snapshot?.round?.round_number]);
+  const isBettingPhaseOpen =
+    snapshot?.game.status === "active" &&
+    !operatorHeld &&
+    effectivePhase === "betting_open" &&
+    bettingRemainingMs > 0 &&
+    !walletLockReason;
+  // Each tap is its own bet with its own request id (the server makes each
+  // one idempotent), so a tap in flight never blocks the next one.
+  const canBet = isBettingPhaseOpen && Boolean(effectiveSelectedChip);
+
+  const bottomPanel = useMemo(
+    () =>
+      getBottomPanelCopy({
+        effectivePhase,
+        isPlacingBet,
+        walletLockReason,
+        operatorHeld,
+      }),
+    [effectivePhase, isPlacingBet, operatorHeld, walletLockReason],
+  );
+
+  const roundLabel = useMemo(
+    () => formatGreedyHeaderRoundLabel(snapshot?.round?.daily_round_number),
+    [snapshot?.round?.daily_round_number],
+  );
 
   useEffect(() => {
     if (!helpOpen) return;
@@ -616,10 +642,8 @@ function GreedyGameScreenView({
               option={option}
               left={position.left}
               top={position.top}
-              myBet={(
-                (optionBetTotals.get(option.id) ?? 0n) +
-                (pendingOptionAmounts.get(option.id) ?? 0n)
-              ).toString()}
+              myBet={(optionBetTotals.get(option.id) ?? 0n).toString()}
+              pendingBet={(pendingOptionAmounts.get(option.id) ?? 0n).toString()}
               winner={winnerId === option.id}
               drawingHighlighted={drawingFocusIndex === index}
               disabled={!canBet}
@@ -628,28 +652,39 @@ function GreedyGameScreenView({
               landings={betLandings.filter(
                 (landing) => landing.optionId === option.id,
               )}
-              onPress={() => void handlePlaceBet(option, effectiveSelectedChip)}
+              onPress={() => {
+                if (canBet) {
+                  void handlePlaceBet(option, effectiveSelectedChip);
+                }
+              }}
             />
           );
         })}
 
-        <CenterStage round={snapshot.round} serverOffsetMs={serverOffsetMs} />
+        <CenterStage
+          round={snapshot.round}
+          effectivePhase={effectivePhase}
+          serverOffsetMs={serverOffsetMs}
+        />
 
         <ChipTray
           chips={chips}
           selected={effectiveSelectedChip}
           onChange={handleChipSelect}
           disabledAmounts={disabledChipAmounts}
-          disabled={
-            !snapshot.round ||
-            snapshot.round.status !== "betting_open" ||
-            bettingRemainingMs <= 0
-          }
+          disabled={!isBettingPhaseOpen}
         />
 
-        <div className="machine-quick-bet" aria-hidden="true">
-          <span>Quick selection</span>
-          <strong>Choose a coin and bet here ›</strong>
+        <div
+          className={clsx(
+            "machine-quick-bet",
+            `machine-quick-bet--${bottomPanel.variant}`,
+          )}
+          role="status"
+          aria-live="polite"
+        >
+          <span>{bottomPanel.badge}</span>
+          <strong>{bottomPanel.cta}</strong>
         </div>
 
         {isDrawing && (
@@ -658,11 +693,25 @@ function GreedyGameScreenView({
       </section>
 
       <section className="greedy-dashboard" id="greedy-history">
+        {walletLockReason ? (
+          <div className="greedy-wallet-lock-banner" role="alert">
+            <Lock className="greedy-wallet-lock-banner__icon" aria-hidden="true" />
+            <p className="greedy-wallet-lock-banner__text">{walletLockReason}</p>
+            <button
+              type="button"
+              className="greedy-wallet-lock-banner__btn"
+              onClick={dismissWalletLock}
+            >
+              Check again
+            </button>
+          </div>
+        ) : null}
+
         <div className="dashboard-metrics">
           <button
             type="button"
             className="dashboard-refresh"
-            onClick={() => void recover()}
+            onClick={() => void recover("manual")}
             aria-label="Refresh game state"
           >
             <RefreshCw className={refreshing ? "animate-spin" : ""} />
@@ -677,14 +726,14 @@ function GreedyGameScreenView({
             <span>Coins left</span>
             <strong>
               <b aria-hidden="true">●</b>
-              {formatInteger(optimisticWalletBalance.toString())}
+              {formatInteger(confirmedWalletBalance.toString())}
             </strong>
           </div>
           <div className="dashboard-metric">
             <span>Round selection</span>
             <strong>
               <b aria-hidden="true">●</b>
-              {formatInteger(optimisticRoundBetTotal.toString())}
+              {formatInteger(confirmedRoundBetTotal.toString())}
             </strong>
           </div>
         </div>

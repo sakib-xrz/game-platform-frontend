@@ -164,6 +164,7 @@ function buildRound(catalog: DemoGreedyCatalog, round: EngineRound): SnapshotRou
     id: round.id,
     config_version_id: `demo-${catalog.kind}`,
     round_number: String(round.number),
+    daily_round_number: round.number,
     status: round.phase,
     betting_duration_ms: catalog.betting_duration_ms,
     lock_duration_ms: catalog.lock_duration_ms,
@@ -174,6 +175,14 @@ function buildRound(catalog: DemoGreedyCatalog, round: EngineRound): SnapshotRou
     max_round_bet: catalog.max_round_bet,
     betting_started_at: iso(round.startedAt),
     betting_ends_at: iso(round.startedAt + catalog.betting_duration_ms),
+    locked_at:
+      round.phase !== "betting_open"
+        ? iso(round.startedAt + catalog.betting_duration_ms)
+        : null,
+    lock_ends_at:
+      round.phase === "betting_locked"
+        ? iso(round.phaseEndsAt)
+        : iso(round.startedAt + catalog.betting_duration_ms + catalog.lock_duration_ms),
     drawing_started_at: showDraw && round.drawingStartedAt ? iso(round.drawingStartedAt) : null,
     result_reveal_at: showDraw && revealAt ? iso(revealAt) : null,
     options,
@@ -379,12 +388,15 @@ export function useDemoGreedyGame(kind: DemoGreedyKind) {
 
   useEffect(() => {
     if (!catalogReady) return;
-    const now = Date.now();
-    numberRef.current = 1;
-    historyRef.current = [];
-    roundRef.current = createRound(catalog, 1, now);
-    publish();
-    setLoading(false);
+    const landingTimers = landingTimersRef.current;
+    const initFrame = window.requestAnimationFrame(() => {
+      const now = Date.now();
+      numberRef.current = 1;
+      historyRef.current = [];
+      roundRef.current = createRound(catalog, 1, now);
+      publish();
+      setLoading(false);
+    });
 
     const timer = window.setInterval(() => {
       const tick = Date.now();
@@ -394,9 +406,10 @@ export function useDemoGreedyGame(kind: DemoGreedyKind) {
     }, 200);
 
     return () => {
+      window.cancelAnimationFrame(initFrame);
       window.clearInterval(timer);
-      for (const landingTimer of landingTimersRef.current) window.clearTimeout(landingTimer);
-      landingTimersRef.current.clear();
+      for (const landingTimer of landingTimers) window.clearTimeout(landingTimer);
+      landingTimers.clear();
     };
   }, [advance, catalog, catalogReady, publish, spawnFakeBet]);
 
@@ -494,6 +507,8 @@ export function useDemoGreedyGame(kind: DemoGreedyKind) {
     return totals;
   }, [snapshot?.my_bets, snapshot?.round?.id]);
 
+  const dismissWalletLock = useCallback(() => {}, []);
+
   return {
     snapshot,
     loading,
@@ -501,6 +516,9 @@ export function useDemoGreedyGame(kind: DemoGreedyKind) {
     pendingOptionIds: new Set<string>() as ReadonlySet<string>,
     pendingOptionAmounts: new Map<string, bigint>() as ReadonlyMap<string, bigint>,
     pendingBetTotal: 0n,
+    isPlacingBet: false,
+    walletLockReason: null as string | null,
+    dismissWalletLock,
     connected: true,
     serverOffsetMs: 0,
     fatalError: null as string | null,

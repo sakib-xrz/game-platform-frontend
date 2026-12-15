@@ -61,10 +61,15 @@ export function ChipTray({
   }
 
   return (
-    <div className="machine-chip-strip" role="radiogroup" aria-label="Choose coin value">
+    <div
+      className={clsx("machine-chip-strip", disabled && "machine-chip-strip--disabled")}
+      role="radiogroup"
+      aria-label="Choose coin value"
+      aria-disabled={disabled || undefined}
+    >
       {chips.map((chip, index) => {
-        const active = chip.amount === selected;
         const chipDisabled = disabled || Boolean(disabledAmounts?.has(chip.amount));
+        const active = !chipDisabled && chip.amount === selected;
         const theme = CASINO_CHIP_THEMES[index % CASINO_CHIP_THEMES.length]!;
         return (
           <button
@@ -73,7 +78,11 @@ export function ChipTray({
             ref={(element) => {
               chipButtons.current[index] = element;
             }}
-            onClick={() => onChange(chip.amount)}
+            onClick={() => {
+              if (!chipDisabled) {
+                onChange(chip.amount);
+              }
+            }}
             onKeyDown={(event) => {
               if (["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "Home", "End"].includes(event.key)) {
                 event.preventDefault();

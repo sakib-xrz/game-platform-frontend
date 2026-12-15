@@ -9,9 +9,26 @@ import {
   ApiError,
   type GreedyGameApi,
 } from "@/lib/api";
+import {
+  aggregateRecency,
+  applyRoundDrawingEvent,
+  applyRoundLockedEvent,
+  applyRoundResultEvent,
+  classifyPlayerBetError,
+  deriveEffectiveRoundStatus,
+  fresherAggregate,
+  isStaleRoundEvent,
+  parseBigIntOrNull,
+  reconcileGreedySnapshot,
+  resolveRoundLockEndsAt,
+} from "@/lib/greedy-phase";
 import { createBetRequestId } from "@/lib/request-id";
 import { getGameSocket } from "@/lib/socket";
-import { showToast, type ToastKind } from "@/lib/toast";
+import { showToast, toast, type ToastKind, type ToastOptions } from "@/lib/toast";
+
+// One id for the wallet-lock notice so it is replaced, not stacked, and is
+// taken down as soon as the lock is cleared.
+const WALLET_LOCK_TOAST_ID = "greedy-wallet-lock";
 import type {
   BetAcceptedEvent,
   GreedySnapshot,
@@ -20,7 +37,10 @@ import type {
   PublicBetAggregate,
   PublicBetPlacedEvent,
   PublicOption,
+  RoundClosedEvent,
   RoundDrawingEvent,
+  RoundLockedEvent,
+  RoundOpenedEvent,
   RoundResultEvent,
   WalletBalanceEvent,
 } from "@/types/greedy";
@@ -81,34 +101,6 @@ export const LUCKY_77_GAME_DEFINITION: GreedyGameDefinition = Object.freeze({
   singleOptionPerRound: true,
 });
 
-function aggregateRecency(
-  candidate: Pick<PublicBetAggregate, "bet_count" | "last_bet_at">,
-  current: Pick<PublicBetAggregate, "bet_count" | "last_bet_at">,
-): number {
-  if (candidate.bet_count !== current.bet_count) {
-    return candidate.bet_count - current.bet_count;
-  }
-  const candidateTime = new Date(candidate.last_bet_at).getTime();
-  const currentTime = new Date(current.last_bet_at).getTime();
-  if (Number.isFinite(candidateTime) && Number.isFinite(currentTime)) {
-    return candidateTime - currentTime;
-  }
-  return candidate.last_bet_at.localeCompare(current.last_bet_at);
-}
-
-function fresherAggregate(
-  left: PublicBetAggregate,
-  right: PublicBetAggregate,
-): PublicBetAggregate {
-  const newer = aggregateRecency(left, right) > 0 ? left : right;
-  const other = newer === left ? right : left;
-  return {
-    ...newer,
-    display_name: newer.display_name ?? other.display_name,
-    avatar_url: newer.avatar_url ?? other.avatar_url,
-  };
-}
-
 function eventAlreadySeen(eventId: unknown, seen: Set<string>): boolean {
   if (typeof eventId !== "string" || !eventId) return false;
   if (seen.has(eventId)) return true;
@@ -118,6 +110,15 @@ function eventAlreadySeen(eventId: unknown, seen: Set<string>): boolean {
     if (first) seen.delete(first);
   }
   return false;
+}
+
+function rememberClosedRound(roundId: string, closedIds: Set<string>): void {
+  if (!roundId) return;
+  closedIds.add(roundId);
+  if (closedIds.size > 200) {
+    const oldest = closedIds.values().next().value as string | undefined;
+    if (oldest) closedIds.delete(oldest);
+  }
 }
 
 export function useGreedyGame(
@@ -144,12 +145,16 @@ export function useGreedyGame(
   const [connected, setConnected] = useState(false);
   const [serverOffsetMs, setServerOffsetMs] = useState(0);
   const [fatalError, setFatalError] = useState<string | null>(null);
+  const [debitLockReason, setDebitLockReason] = useState<string | null>(null);
   const [resultModalOpen, setResultModalOpen] = useState(false);
   const [resultModalDisplayMs, setResultModalDisplayMs] = useState(3_500);
   const [betLandings, setBetLandings] = useState<BetLanding[]>([]);
 
   const mountedRef = useRef(false);
   const snapshotRef = useRef<GreedySnapshot | null>(null);
+  const highestRoundNumberRef = useRef<bigint | null>(null);
+  const closedRoundIdsRef = useRef<Set<string>>(new Set());
+  const walletLockReasonRef = useRef<string | null>(null);
   const revealedRoundIdRef = useRef<string | null>(null);
   const recoveryInFlightRef = useRef<Promise<void> | null>(null);
   const recoveryQueuedReasonRef = useRef<string | null>(null);
@@ -159,6 +164,11 @@ export function useGreedyGame(
   const serverOffsetRef = useRef(0);
   const animatedBetIdsRef = useRef(new Set<string>());
   const landingTimersRef = useRef(new Set<number>());
+
+  const walletLockReason = snapshot?.betting_blocked?.reason ?? debitLockReason;
+  useEffect(() => {
+    walletLockReasonRef.current = walletLockReason;
+  }, [walletLockReason]);
 
   const syncPendingBets = useCallback(() => {
     const optionIds = new Set<string>();
@@ -178,8 +188,8 @@ export function useGreedyGame(
     );
   }, []);
 
-  const pushNotice = useCallback((kind: ToastKind, message: string) => {
-    showToast(kind, message);
+  const pushNotice = useCallback((kind: ToastKind, message: string, options?: ToastOptions) => {
+    showToast(kind, message, options);
   }, []);
 
   const queueBetLanding = useCallback((
@@ -212,8 +222,14 @@ export function useGreedyGame(
   }, []);
 
   const recover = useCallback((reason: string = "manual"): Promise<void> => {
+    if (reason === "manual" || reason === "host-wallet") {
+      setDebitLockReason(null);
+      toast.dismiss(WALLET_LOCK_TOAST_ID);
+      walletLockReasonRef.current = snapshotRef.current?.betting_blocked?.reason ?? null;
+    }
+
     if (recoveryInFlightRef.current) {
-      if (!recoveryQueuedReasonRef.current || reason === "manual") {
+      if (!recoveryQueuedReasonRef.current || reason === "manual" || reason === "host-wallet") {
         recoveryQueuedReasonRef.current = reason;
       }
       return recoveryInFlightRef.current;
@@ -239,66 +255,28 @@ export function useGreedyGame(
 
           const previousSnapshot = snapshotRef.current;
           const previousRoundId = previousSnapshot?.round?.id ?? null;
-          const nextRoundId = next.round?.id ?? null;
 
-          let reconciled = next;
-          if (
-            previousSnapshot?.wallet.id === next.wallet.id
-            && previousSnapshot.wallet.version > next.wallet.version
-          ) {
-            reconciled = { ...reconciled, wallet: previousSnapshot.wallet };
-          }
-          if (previousRoundId && previousRoundId === nextRoundId) {
-            const nextBetIds = new Set(next.my_bets.map((bet) => bet.id));
-            const missingBets = previousSnapshot?.my_bets.filter(
-              (bet) => !nextBetIds.has(bet.id),
-            ) ?? [];
-            if (missingBets.length) {
-              reconciled = {
-                ...reconciled,
-                my_bets: [...next.my_bets, ...missingBets],
-              };
-            }
-            if (previousSnapshot?.round && reconciled.round) {
-              const mergedBettors = new Map<string, PublicBetAggregate>();
-              for (const bettor of reconciled.round.bettors ?? []) {
-                mergedBettors.set(`${bettor.option_id}:${bettor.user_id}`, bettor);
-              }
-              for (const bettor of previousSnapshot.round.bettors ?? []) {
-                const key = `${bettor.option_id}:${bettor.user_id}`;
-                const recoveredBettor = mergedBettors.get(key);
-                mergedBettors.set(
-                  key,
-                  recoveredBettor ? fresherAggregate(bettor, recoveredBettor) : bettor,
-                );
-              }
-              reconciled = {
-                ...reconciled,
-                round: {
-                  ...reconciled.round,
-                  bettors: Array.from(mergedBettors.values()),
-                },
-              };
-            }
-            if (previousSnapshot?.round?.result && !reconciled.round?.result) {
-              reconciled = {
-                ...reconciled,
-                round: reconciled.round
-                  ? {
-                      ...reconciled.round,
-                      status: previousSnapshot.round.status,
-                      result: previousSnapshot.round.result,
-                    }
-                  : reconciled.round,
-              };
-            }
+          const {
+            snapshot: reconciled,
+            highestRoundNumber,
+            roundChanged,
+          } = reconcileGreedySnapshot({
+            previous: previousSnapshot,
+            incoming: next,
+            highestRoundNumber: highestRoundNumberRef.current,
+            closedRoundIds: closedRoundIdsRef.current,
+          });
+          highestRoundNumberRef.current = highestRoundNumber;
+          if (reconciled.round?.status === "closed") {
+            rememberClosedRound(reconciled.round.id, closedRoundIdsRef.current);
           }
 
           snapshotRef.current = reconciled;
           setSnapshot(reconciled);
           setFatalError(null);
 
-          if (previousRoundId && nextRoundId !== previousRoundId) {
+          const nextRoundId = reconciled.round?.id ?? null;
+          if ((previousRoundId && nextRoundId !== previousRoundId) || roundChanged) {
             for (const [requestId, pendingBet] of pendingBetAmountsRef.current) {
               if (pendingBet.roundId !== nextRoundId) {
                 pendingBetAmountsRef.current.delete(requestId);
@@ -328,6 +306,7 @@ export function useGreedyGame(
           const message = error instanceof Error ? error.message : "Unable to load the game";
           if (!snapshotRef.current) setFatalError(message);
           if (activeReason === "manual") pushNotice("error", message);
+          if (activeReason === "bet-uncertain") throw error;
         }
 
         activeReason = recoveryQueuedReasonRef.current;
@@ -347,33 +326,44 @@ export function useGreedyGame(
     return recoveryTask;
   }, [api, pushNotice, scheduleResultClose, syncPendingBets]);
 
+  const dismissWalletLock = useCallback(() => {
+    setDebitLockReason(null);
+    toast.dismiss(WALLET_LOCK_TOAST_ID);
+    walletLockReasonRef.current = snapshotRef.current?.betting_blocked?.reason ?? null;
+    void recover("manual");
+  }, [recover]);
+
   const placeBet = useCallback(async (
     option: PublicOption,
     amount: string,
     optionDisplayName = option.name,
   ) => {
+    if (walletLockReasonRef.current) {
+      pushNotice("error", walletLockReasonRef.current, { persistent: true, id: WALLET_LOCK_TOAST_ID });
+      return false;
+    }
+
     const current = snapshotRef.current;
     const round = current?.round;
     if (!current || !round) {
       pushNotice("error", "No active round is available.");
       return false;
     }
-    if (current.game.status !== "active") {
+    if (current.betting_blocked?.reason) {
+      pushNotice("error", current.betting_blocked.reason, { persistent: true, id: WALLET_LOCK_TOAST_ID });
+      return false;
+    }
+    if (current.game.status !== "active" || current.runtime.status !== "running") {
       pushNotice("info", `${displayName} is not accepting bets right now.`);
       void recover("game-unavailable");
       return false;
     }
-    if (round.status !== "betting_open") {
+
+    const serverNowMs = Date.now() + serverOffsetRef.current;
+    const effectivePhase = deriveEffectiveRoundStatus(round, serverNowMs);
+    if (effectivePhase !== "betting_open") {
       pushNotice("info", "Betting is closed for this round.");
       void recover("bet-closed");
-      return false;
-    }
-    if (
-      !round.betting_ends_at
-      || Date.now() + serverOffsetMs >= new Date(round.betting_ends_at).getTime()
-    ) {
-      pushNotice("info", "Betting has closed for this round.");
-      void recover("bet-deadline");
       return false;
     }
 
@@ -386,7 +376,7 @@ export function useGreedyGame(
     }
 
     const roundExposure = current.my_bets.reduce(
-      (total, bet) => bet.round_id === round.id ? total + BigInt(bet.amount) : total,
+      (total, bet) => (bet.round_id === round.id ? total + BigInt(bet.amount) : total),
       0n,
     );
     const pendingExposure = Array.from(pendingBetAmountsRef.current.values())
@@ -436,15 +426,20 @@ export function useGreedyGame(
       try {
         response = await api.placeBet(betPayload);
       } catch (firstError) {
-        const uncertain = firstError instanceof ApiError
-          && (firstError.status === 0 || firstError.status === 408);
+        const uncertain =
+          firstError instanceof ApiError &&
+          (firstError.status === 0 || firstError.status === 408 || firstError.status === 504);
         if (!uncertain) throw firstError;
 
-        // Replaying the same request ID confirms an uncertain transport result
-        // without ever producing a second wager.
+        // Replaying the exact same client_request_id confirms or recovers an
+        // uncertain transport/gateway result without ever producing a second debit.
         pushNotice("info", "Connection interrupted. Confirming your bet…");
         response = await api.placeBet(betPayload);
       }
+
+      setDebitLockReason(null);
+      toast.dismiss(WALLET_LOCK_TOAST_ID);
+      walletLockReasonRef.current = snapshotRef.current?.betting_blocked?.reason ?? null;
 
       setSnapshot((existing) => {
         if (!existing) return existing;
@@ -468,7 +463,7 @@ export function useGreedyGame(
           snapshotRef.current = updated;
           return updated;
         }
-        const optimisticBet: PlayerBet = {
+        const confirmedBet: PlayerBet = {
           id: response.bet_id,
           round_id: response.round_id,
           amount: response.amount,
@@ -479,7 +474,7 @@ export function useGreedyGame(
         const updated = {
           ...existing,
           wallet,
-          my_bets: [...existing.my_bets, optimisticBet],
+          my_bets: [...existing.my_bets, confirmedBet],
         };
         snapshotRef.current = updated;
         return updated;
@@ -493,18 +488,35 @@ export function useGreedyGame(
       pushNotice("success", `${amount} coins placed on ${optionDisplayName}`);
       return true;
     } catch (error) {
-      const uncertain = error instanceof ApiError
-        && (error.status === 0 || error.status === 408);
+      const uncertain =
+        error instanceof ApiError &&
+        (error.status === 0 || error.status === 408);
       if (uncertain) {
-        keepPendingUntilRoundChanges = true;
-        pushNotice("info", "Still confirming this bet. Its amount remains reserved for your safety.");
-        await recover("bet-uncertain");
+        pushNotice("info", "Still confirming this bet. Re-syncing your round state…");
+        try {
+          await recover("bet-uncertain");
+        } catch {
+          keepPendingUntilRoundChanges = true;
+        }
       } else {
-        const message = error instanceof Error ? error.message : "Bet could not be placed";
-        pushNotice("error", message);
+        const classified = classifyPlayerBetError(error);
+        if (classified.isWalletLocked) {
+          setDebitLockReason(classified.message);
+          walletLockReasonRef.current = classified.message;
+        }
+        pushNotice("error", classified.message, {
+          persistent: classified.persistent,
+          ...(classified.isWalletLocked ? { id: WALLET_LOCK_TOAST_ID } : {}),
+        });
         if (
-          error instanceof ApiError
-          && (error.status === 400 || error.status === 409 || error.status === 503)
+          error instanceof ApiError &&
+          (error.status === 400 ||
+            error.status === 403 ||
+            error.status === 409 ||
+            error.status === 423 ||
+            error.status === 502 ||
+            error.status === 503 ||
+            error.status === 504)
         ) {
           void recover("bet-rejected");
         }
@@ -525,9 +537,54 @@ export function useGreedyGame(
     pushNotice,
     queueBetLanding,
     recover,
-    serverOffsetMs,
     singleOptionPerRound,
     syncPendingBets,
+  ]);
+
+  // Automatic phase-deadline recovery so a dropped socket packet never leaves
+  // any phase stuck after its server timestamp expires.
+  useEffect(() => {
+    const round = snapshot?.round;
+    if (!round) return;
+
+    let deadlineIso: string | null = null;
+    if (round.status === "betting_open") {
+      deadlineIso = round.betting_ends_at;
+    } else if (round.status === "betting_locked" || round.status === "result_ready") {
+      deadlineIso = resolveRoundLockEndsAt(round);
+    } else if (round.status === "drawing") {
+      deadlineIso = round.result_reveal_at;
+    } else if (
+      round.status === "result_revealed" ||
+      round.status === "settling" ||
+      round.status === "settled"
+    ) {
+      deadlineIso =
+        round.result_ends_at ??
+        (round.result_reveal_at
+          ? new Date(
+              new Date(round.result_reveal_at).getTime() + round.result_duration_ms,
+            ).toISOString()
+          : null);
+    }
+
+    if (!deadlineIso) return;
+    const deadlineMs = new Date(deadlineIso).getTime();
+    if (!Number.isFinite(deadlineMs)) return;
+
+    const remainingMs = deadlineMs - (Date.now() + serverOffsetMs);
+    const delayMs = Math.max(200, remainingMs + 250);
+    const timer = window.setTimeout(() => {
+      if (mountedRef.current) {
+        void recover("phase-deadline");
+      }
+    }, delayMs);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    recover,
+    serverOffsetMs,
+    snapshot?.round,
   ]);
 
   useEffect(() => {
@@ -560,33 +617,81 @@ export function useGreedyGame(
       onRoundRefresh(payload);
     };
 
+    const onRoundOpened = (payload: RoundOpenedEvent) => {
+      handleDurableEvent(payload, () => {
+        if (
+          isStaleRoundEvent({
+            current: snapshotRef.current,
+            eventRoundId: payload.round_id,
+            eventRoundNumber: payload.round_number,
+            targetStatus: "betting_open",
+            eventPhaseSeq: payload.phase_seq,
+            highestRoundNumber: highestRoundNumberRef.current,
+            closedRoundIds: closedRoundIdsRef.current,
+          })
+        ) {
+          return;
+        }
+        const openedNum = parseBigIntOrNull(payload.round_number);
+        if (
+          openedNum !== null &&
+          (highestRoundNumberRef.current === null || openedNum > highestRoundNumberRef.current)
+        ) {
+          highestRoundNumberRef.current = openedNum;
+        }
+        void recover("socket-opened");
+      });
+    };
+
+    const onRoundLocked = (payload: RoundLockedEvent) => {
+      handleDurableEvent(payload, () => {
+        if (
+          isStaleRoundEvent({
+            current: snapshotRef.current,
+            eventRoundId: payload.round_id,
+            eventRoundNumber: payload.round_number,
+            targetStatus: "betting_locked",
+            eventPhaseSeq: payload.phase_seq,
+            highestRoundNumber: highestRoundNumberRef.current,
+            closedRoundIds: closedRoundIdsRef.current,
+          })
+        ) {
+          return;
+        }
+        const current = snapshotRef.current;
+        if (!current?.round || current.round.id !== payload.round_id) {
+          void recover("socket-locked-missing-snapshot");
+          return;
+        }
+        const updated = applyRoundLockedEvent(current, payload);
+        snapshotRef.current = updated;
+        setSnapshot(updated);
+        void recover("socket-locked");
+      });
+    };
+
     const onRoundDrawing = (payload: RoundDrawingEvent) => {
       handleDurableEvent(payload, () => {
+        if (
+          isStaleRoundEvent({
+            current: snapshotRef.current,
+            eventRoundId: payload.round_id,
+            eventRoundNumber: payload.round_number,
+            targetStatus: "drawing",
+            eventPhaseSeq: payload.phase_seq,
+            highestRoundNumber: highestRoundNumberRef.current,
+            closedRoundIds: closedRoundIdsRef.current,
+          })
+        ) {
+          return;
+        }
         const current = snapshotRef.current;
         if (!current?.round || current.round.id !== payload.round_id) {
           void recover("socket-drawing-missing-snapshot");
           return;
         }
 
-        const updated: GreedySnapshot = {
-          ...current,
-          round: {
-            ...current.round,
-            status: "drawing",
-            drawing_started_at:
-              payload.drawing_started_at ?? current.round.drawing_started_at,
-            result_reveal_at:
-              payload.result_reveal_at ?? current.round.result_reveal_at,
-            winning_option_index:
-              typeof payload.winning_option_index === "number"
-                ? payload.winning_option_index
-                : current.round.winning_option_index,
-            winning_slot_index:
-              typeof payload.winning_slot_index === "number"
-                ? payload.winning_slot_index
-                : current.round.winning_slot_index,
-          },
-        };
+        const updated = applyRoundDrawingEvent(current, payload);
         snapshotRef.current = updated;
         setSnapshot(updated);
         void recover("socket-drawing");
@@ -595,63 +700,56 @@ export function useGreedyGame(
 
     const onRoundResult = (payload: RoundResultEvent) => {
       handleDurableEvent(payload, () => {
+        if (
+          isStaleRoundEvent({
+            current: snapshotRef.current,
+            eventRoundId: payload.round_id,
+            eventRoundNumber: payload.round_number,
+            targetStatus: "result_revealed",
+            eventPhaseSeq: payload.phase_seq,
+            highestRoundNumber: highestRoundNumberRef.current,
+            closedRoundIds: closedRoundIdsRef.current,
+          })
+        ) {
+          return;
+        }
         const current = snapshotRef.current;
-        const winningOption = current?.round?.id === payload.round_id
-          ? current.round.options.find(
-              (option) => option.id === payload.winning_option.id,
-            )
-          : null;
-        if (!current?.round || !winningOption) {
+        const updated = current ? applyRoundResultEvent(current, payload) : null;
+        if (!updated) {
           void recover("socket-result-missing-snapshot");
           return;
         }
 
-        const winningOptionIndex =
-          typeof payload.winning_option_index === "number"
-            ? payload.winning_option_index
-            : current.round.winning_option_index ?? undefined;
-
-        const updated: GreedySnapshot = {
-          ...current,
-          round: {
-            ...current.round,
-            status: "result_revealed",
-            winning_option_index:
-              typeof winningOptionIndex === "number"
-                ? winningOptionIndex
-                : current.round.winning_option_index,
-            winning_slot_index:
-              typeof payload.winning_slot_index === "number"
-                ? payload.winning_slot_index
-                : current.round.winning_slot_index,
-            result: {
-              round_id: payload.round_id,
-              winning_option: { ...winningOption, ...payload.winning_option },
-              winning_slot_index: payload.winning_slot_index,
-              winning_option_index: winningOptionIndex,
-              revealed_at: payload.revealed_at,
-              top_winners: payload.top_winners ?? [],
-            },
-          },
-        };
+        const firstRevealForRound = revealedRoundIdRef.current !== payload.round_id;
         revealedRoundIdRef.current = payload.round_id;
         snapshotRef.current = updated;
         setSnapshot(updated);
-        const resultDurationMs =
-          updated.round?.result_duration_ms
-          ?? updated.active_config.result_duration_ms
-          ?? 3_500;
-        const resultAgeMs = Math.max(
-          0,
-          Date.now() + serverOffsetRef.current - new Date(payload.revealed_at).getTime(),
-        );
-        const displayMs = resultDurationMs - resultAgeMs;
-        if (displayMs >= 800) {
-          setResultModalDisplayMs(displayMs);
-          setResultModalOpen(true);
-          scheduleResultClose(displayMs);
+        if (firstRevealForRound) {
+          const resultDurationMs =
+            updated.round?.result_duration_ms
+            ?? updated.active_config.result_duration_ms
+            ?? 3_500;
+          const resultAgeMs = Math.max(
+            0,
+            Date.now() + serverOffsetRef.current - new Date(payload.revealed_at).getTime(),
+          );
+          const displayMs = resultDurationMs - resultAgeMs;
+          if (displayMs >= 800) {
+            setResultModalDisplayMs(displayMs);
+            setResultModalOpen(true);
+            scheduleResultClose(displayMs);
+          }
         }
         void recover("socket-result");
+      });
+    };
+
+    const onRoundClosed = (payload: RoundClosedEvent) => {
+      handleDurableEvent(payload, () => {
+        if (payload?.round_id) {
+          rememberClosedRound(payload.round_id, closedRoundIdsRef.current);
+        }
+        void recover("socket-closed");
       });
     };
 
@@ -680,7 +778,7 @@ export function useGreedyGame(
             snapshotRef.current = updated;
             return updated;
           }
-          const optimisticBet: PlayerBet = {
+          const confirmedBet: PlayerBet = {
             id: payload.bet_id,
             round_id: payload.round_id,
             amount: payload.amount,
@@ -691,7 +789,7 @@ export function useGreedyGame(
           const updated = {
             ...current,
             wallet,
-            my_bets: [...current.my_bets, optimisticBet],
+            my_bets: [...current.my_bets, confirmedBet],
           };
           snapshotRef.current = updated;
           return updated;
@@ -813,14 +911,14 @@ export function useGreedyGame(
       socket.on("platform.game.paused", onPlatformGameRefresh);
       socket.on("platform.game.resumed", onPlatformGameRefresh);
       socket.on("platform.game.availability_changed", onPlatformGameRefresh);
-      socket.on(`${eventPrefix}.round.opened`, onRoundRefresh);
-      socket.on(`${eventPrefix}.round.locked`, onRoundRefresh);
+      socket.on(`${eventPrefix}.round.opened`, onRoundOpened);
+      socket.on(`${eventPrefix}.round.locked`, onRoundLocked);
       socket.on(`${eventPrefix}.round.drawing`, onRoundDrawing);
       socket.on(`${eventPrefix}.round.result`, onRoundResult);
       socket.on(`${eventPrefix}.bet.accepted`, onBetAccepted);
       socket.on(`${eventPrefix}.bet.placed`, onPublicBetPlaced);
       socket.on(`${eventPrefix}.round.settled`, onRoundRefresh);
-      socket.on(`${eventPrefix}.round.closed`, onRoundRefresh);
+      socket.on(`${eventPrefix}.round.closed`, onRoundClosed);
       socket.on(`${eventPrefix}.round.cancelled`, onRoundRefresh);
       socket.on(`${eventPrefix}.round.refunded`, onRoundRefresh);
       socket.on(`${eventPrefix}.config.updated`, onRoundRefresh);
@@ -860,14 +958,14 @@ export function useGreedyGame(
         socket.off("platform.game.paused", onPlatformGameRefresh);
         socket.off("platform.game.resumed", onPlatformGameRefresh);
         socket.off("platform.game.availability_changed", onPlatformGameRefresh);
-        socket.off(`${eventPrefix}.round.opened`, onRoundRefresh);
-        socket.off(`${eventPrefix}.round.locked`, onRoundRefresh);
+        socket.off(`${eventPrefix}.round.opened`, onRoundOpened);
+        socket.off(`${eventPrefix}.round.locked`, onRoundLocked);
         socket.off(`${eventPrefix}.round.drawing`, onRoundDrawing);
         socket.off(`${eventPrefix}.round.result`, onRoundResult);
         socket.off(`${eventPrefix}.bet.accepted`, onBetAccepted);
         socket.off(`${eventPrefix}.bet.placed`, onPublicBetPlaced);
         socket.off(`${eventPrefix}.round.settled`, onRoundRefresh);
-        socket.off(`${eventPrefix}.round.closed`, onRoundRefresh);
+        socket.off(`${eventPrefix}.round.closed`, onRoundClosed);
         socket.off(`${eventPrefix}.round.cancelled`, onRoundRefresh);
         socket.off(`${eventPrefix}.round.refunded`, onRoundRefresh);
         socket.off(`${eventPrefix}.config.updated`, onRoundRefresh);
@@ -890,7 +988,7 @@ export function useGreedyGame(
   const roundBetTotal = useMemo(() => {
     const roundId = snapshot?.round?.id;
     return snapshot?.my_bets.reduce(
-      (sum, bet) => bet.round_id === roundId ? sum + BigInt(bet.amount) : sum,
+      (sum, bet) => (bet.round_id === roundId ? sum + BigInt(bet.amount) : sum),
       0n,
     ).toString() ?? "0";
   }, [snapshot?.my_bets, snapshot?.round?.id]);
@@ -904,6 +1002,8 @@ export function useGreedyGame(
     return totals;
   }, [snapshot?.my_bets, snapshot?.round?.id]);
 
+  const isPlacingBet = pendingOptionIds.size > 0;
+
   return {
     snapshot,
     loading,
@@ -911,6 +1011,9 @@ export function useGreedyGame(
     pendingOptionIds,
     pendingOptionAmounts,
     pendingBetTotal,
+    isPlacingBet,
+    walletLockReason,
+    dismissWalletLock,
     connected,
     serverOffsetMs,
     fatalError,

@@ -20,6 +20,7 @@ export function BetOptionNode({
   left,
   top,
   myBet,
+  pendingBet = "0",
   winner,
   drawingHighlighted,
   disabled,
@@ -32,6 +33,7 @@ export function BetOptionNode({
   left: number;
   top: number;
   myBet: string;
+  pendingBet?: string;
   winner: boolean;
   drawingHighlighted?: boolean;
   disabled: boolean;
@@ -40,18 +42,25 @@ export function BetOptionNode({
   landings?: BetLanding[];
   onPress: () => void;
 }) {
-  const hasBet = BigInt(myBet || "0") > 0n;
+  const confirmedAmount = BigInt(myBet || "0");
+  const pendingAmount = BigInt(pendingBet || "0");
+  const hasBet = confirmedAmount > 0n;
+  const isPending = busy || pendingAmount > 0n;
   const multiplier = optionMultiplier(option);
   const displayName = getOptionDisplayName(option.code, option.name);
   const accessibilityDetails = [
     hasBet ? `your bet is ${formatInteger(myBet)} coins` : null,
+    isPending
+      ? pendingAmount > 0n
+        ? `placing bet of ${formatInteger(pendingAmount.toString())} coins`
+        : "placing bet"
+      : null,
     winner
       ? "winning option"
       : drawingHighlighted
         ? "currently highlighted during the draw"
         : null,
     disabled ? "betting unavailable" : null,
-    busy ? "bet confirmation in progress" : null,
     bettors.length
       ? `${bettors.length} ${bettors.length === 1 ? "player has" : "players have"} selected this option`
       : null,
@@ -66,7 +75,7 @@ export function BetOptionNode({
         winner && "option-node--winner",
         drawingHighlighted && "option-node--drawing-highlight",
         hasBet && "option-node--has-bet",
-        busy && !disabled && "option-node--busy",
+        isPending && "option-node--busy",
         landings.length > 0 && "option-node--flying-landing",
       )}
       style={
@@ -84,17 +93,24 @@ export function BetOptionNode({
                 ? 38
                 : winner
                   ? 40
-                  : hasBet
-                    ? 25
-                    : 20,
+                  : isPending
+                    ? 27
+                    : hasBet
+                      ? 25
+                      : 20,
         } as CSSProperties
       }
     >
       <button
         type="button"
         className="option-node"
-        onClick={onPress}
+        onClick={() => {
+          if (!disabled) {
+            onPress();
+          }
+        }}
         disabled={disabled}
+        aria-busy={isPending || undefined}
         aria-label={`Bet on ${displayName}, ${multiplier}${accessibilityDetails ? `; ${accessibilityDetails}` : ""}`}
       >
         {winner && <span className="option-node__badge">Win</span>}
@@ -144,12 +160,17 @@ export function BetOptionNode({
               name={displayName}
               className="option-node__art"
             />
-            {hasBet && (
+            {isPending && !hasBet ? (
+              <span className="option-node__my-bet option-node__my-bet--pending">
+                Placing…
+              </span>
+            ) : hasBet ? (
               <span className="option-node__my-bet">
                 You:<span className="game-gem">◆</span>
                 {formatInteger(myBet)}
+                {isPending ? " …" : ""}
               </span>
-            )}
+            ) : null}
           </span>
 
           <span className="option-node__payout-half">

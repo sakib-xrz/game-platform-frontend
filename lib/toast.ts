@@ -5,11 +5,14 @@ export type ToastItem = {
   kind: ToastKind;
   message: string;
   durationMs?: number;
+  persistent?: boolean;
   createdAt: number;
 };
 
 export type ToastOptions = {
+  /** Set 0 (or persistent: true) to keep visible until manually dismissed. */
   durationMs?: number;
+  persistent?: boolean;
   id?: string | number;
 };
 
@@ -31,8 +34,10 @@ class ToastManager {
 
   show(kind: ToastKind, message: string, options?: ToastOptions): string | number {
     const id = options?.id ?? `toast-${++this.nextId}`;
-    const durationMs =
-      options?.durationMs ?? (kind === "error" ? 3400 : 2600);
+    const persistent = options?.persistent === true || options?.durationMs === 0;
+    const durationMs = persistent
+      ? 0
+      : (options?.durationMs ?? (kind === "error" ? 8000 : 2800));
 
     if (this.timer) {
       clearTimeout(this.timer);
@@ -44,13 +49,14 @@ class ToastManager {
       kind,
       message,
       durationMs,
+      persistent,
       createdAt: Date.now(),
     };
 
     this.currentToast = item;
     this.notify();
 
-    if (typeof window !== "undefined") {
+    if (!persistent && durationMs > 0 && typeof window !== "undefined") {
       this.timer = setTimeout(() => {
         if (this.currentToast?.id === id) {
           this.currentToast = null;

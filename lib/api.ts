@@ -32,12 +32,14 @@ type ApiEnvelope<T> = {
 export class ApiError extends Error {
   status: number;
   details?: string[];
+  code?: string;
 
-  constructor(message: string, status: number, details?: string[]) {
+  constructor(message: string, status: number, details?: string[], code?: string) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.details = details;
+    this.code = code;
   }
 }
 
@@ -126,7 +128,10 @@ async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 8_00
       signal: controller.signal,
     });
 
-    let body: ApiEnvelope<T> | { message?: string; errors?: string[] } | null = null;
+    let body:
+      | ApiEnvelope<T>
+      | { message?: string; errors?: string[]; code?: string }
+      | null = null;
     try {
       body = (await response.json()) as ApiEnvelope<T>;
     } catch {
@@ -135,7 +140,9 @@ async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 8_00
 
     if (!response.ok) {
       const message = body?.message || `Request failed (${response.status})`;
-      throw new ApiError(message, response.status, body?.errors);
+      const code = body && "code" in body && typeof body.code === "string" ? body.code : undefined;
+      const errors = Array.isArray(body?.errors) ? body.errors : undefined;
+      throw new ApiError(message, response.status, errors, code);
     }
 
     if (!body || !("data" in body)) {
