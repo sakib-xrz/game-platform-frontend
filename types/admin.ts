@@ -1091,9 +1091,11 @@ export type SpecialRoundOverview = {
   rounds_per_day: number;
   cycle_ms: number;
   cycle_source: "observed" | "config";
-  limits: { max_expected_per_day: number; rtp_warning_pct: number; max_real_players_limit?: number };
+  limits: { max_expected_per_day: number; rtp_warning_pct: number; max_real_players_limit?: number; max_specials_per_day_limit?: number };
+  /** Specials (all types) already drawn today. */
+  fired_today_total?: number;
   /** Special rounds are drawn only when at most this many real players bet in the round. */
-  player_limit?: { max_real_players: number; is_default: boolean; updated_at: string | null; updated_by: string | null };
+  player_limit?: { max_real_players: number; max_specials_per_day?: number; is_default: boolean; updated_at: string | null; updated_by: string | null };
   manual_trigger_enabled: boolean;
   pending_manual_triggers: Array<{ id: string; special_type: string; created_at: string }>;
   options: Array<{ id: string; code: string; name: string; display_order: number; multiplier: string }>;

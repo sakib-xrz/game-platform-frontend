@@ -358,7 +358,7 @@ export const adminClient = {
     /** Shows the effect of new settings; saves nothing. */
     preview: (game: import("@/types/admin").SpecialRoundGame, types: import("@/types/admin").SpecialRoundTypeInput[]) =>
       adminFetch<import("@/types/admin").SpecialRoundPreview>(`/special-rounds/${encodeURIComponent(game)}/preview`, { method: "POST", body: JSON.stringify({ types }) }),
-    update: (game: import("@/types/admin").SpecialRoundGame, payload: { types: import("@/types/admin").SpecialRoundTypeInput[]; max_real_players?: number; reason: string }) =>
+    update: (game: import("@/types/admin").SpecialRoundGame, payload: { types: import("@/types/admin").SpecialRoundTypeInput[]; max_real_players?: number; max_specials_per_day?: number; reason: string }) =>
       adminFetch<import("@/types/admin").SpecialRoundOverview>(`/special-rounds/${encodeURIComponent(game)}`, { method: "PUT", body: JSON.stringify(payload) }),
     /** Demo/staging only (super admins): the next round becomes this special. */
     trigger: (game: import("@/types/admin").SpecialRoundGame, payload: { special_type: string; reason: string }) =>
