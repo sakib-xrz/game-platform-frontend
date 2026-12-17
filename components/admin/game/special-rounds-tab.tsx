@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Loader2, RotateCcw, Send, Sparkles } from "lucide-react";
+import { AlertTriangle, Loader2, RotateCcw, Send, Sparkles, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -42,6 +42,9 @@ export function SpecialRoundsTab({ game }: { game: SpecialRoundGame }) {
   const changed = Boolean(form && saved && !sameInput(form, saved));
   const [reason, setReason] = useState("");
   const [triggerReason, setTriggerReason] = useState("");
+  // Real-player limit: its own small form, saved with the current (unchanged) type settings.
+  const [limitDraft, setLimitDraft] = useState<string | null>(null);
+  const [limitReason, setLimitReason] = useState("");
 
   // Effect of the edited settings, before saving (server-computed, saves nothing).
   const [debounced, setDebounced] = useState<SpecialRoundTypeInput[] | null>(null);
@@ -61,6 +64,17 @@ export function SpecialRoundsTab({ game }: { game: SpecialRoundGame }) {
       toast.success("সেভ হয়েছে", { description: "পরের রাউন্ড থেকে নতুন সেটিং কাজ করবে। আগের রাউন্ডের ফলাফল বদলাবে না।" });
       setReason("");
       setDraft(null);
+      await queryClient.invalidateQueries({ queryKey: ["special-rounds", game] });
+    },
+    onError: (error) => notifyAdminError(error, "সেভ হয়নি"),
+  });
+
+  const saveLimit = useMutation({
+    mutationFn: (max_real_players: number) => adminClient.specialRounds.update(game, { types: saved!, max_real_players, reason: limitReason.trim() }),
+    onSuccess: async () => {
+      toast.success("সেভ হয়েছে", { description: "পরের রাউন্ড থেকে নতুন প্লেয়ার সীমা কাজ করবে।" });
+      setLimitReason("");
+      setLimitDraft(null);
       await queryClient.invalidateQueries({ queryKey: ["special-rounds", game] });
     },
     onError: (error) => notifyAdminError(error, "সেভ হয়নি"),
@@ -93,6 +107,14 @@ export function SpecialRoundsTab({ game }: { game: SpecialRoundGame }) {
     if (value > 0 && item.option_codes.length === 0) return "গ্রুপে অন্তত একটি অপশন রাখুন, অথবা ০ দিন";
     return null;
   };
+  const savedLimit = data.player_limit?.max_real_players ?? 3;
+  const limitMax = data.limits.max_real_players_limit ?? 100;
+  const limitText = limitDraft ?? String(savedLimit);
+  const limitValue = limitText.trim() === "" ? Number.NaN : Number(limitText);
+  const limitError = !Number.isInteger(limitValue) || limitValue < 0 || limitValue > limitMax ? `০ থেকে ${bnDigits(String(limitMax))} এর মধ্যে একটি পূর্ণ সংখ্যা দিন` : null;
+  const limitChanged = !limitError && limitValue !== savedLimit;
+  const limitReasonOk = limitReason.trim().length >= 3;
+
   const hasErrors = form.some((item) => localError(item)) || (preview.data ? !preview.data.valid : false);
   const reasonOk = reason.trim().length >= 3;
 
@@ -194,7 +216,53 @@ export function SpecialRoundsTab({ game }: { game: SpecialRoundGame }) {
       <div className="grid gap-3 sm:grid-cols-3">
         <StatCard label="দিনে গড়ে রাউন্ড" value={bnDigits(Math.round(data.rounds_per_day).toLocaleString("en-US"))} hint={data.cycle_source === "observed" ? `সাম্প্রতিক রাউন্ডের আসল সময় থেকে (প্রতি রাউন্ড ~${bnDigits((data.cycle_ms / 1000).toFixed(1))} সেকেন্ড)` : "সেটিংয়ের সময় থেকে (ইতিহাস কম)"} />
         <StatCard label="কীভাবে কাজ করে" value={<span className="text-base font-medium">প্রতিটি রাউন্ড আলাদা ড্র</span>} hint="আগে থেকে কোনো রাউন্ড ঠিক করা থাকে না; কোনো দিন ০ বার, কোনো দিন ২-৩ বার হতে পারে।" />
-        <StatCard label="বদল কখন কাজ করে" value={<span className="text-base font-medium">পরের রাউন্ড থেকে</span>} hint="লাভ-লস নিয়ন্ত্রণ স্পেশাল আটকায় না, বদলায় না, পুষিয়েও নেয় না; রিপোর্টে আলাদা দেখায়।" />
+        <StatCard label="বদল কখন কাজ করে" value={<span className="text-base font-medium">পরের রাউন্ড থেকে</span>} hint="বেশি আসল প্লেয়ারের রাউন্ডে স্পেশাল হয় না (নিচের সীমা)। লাভ-লস নিয়ন্ত্রণ স্পেশাল পুষিয়ে নেয় না; রিপোর্টে আলাদা দেখায়।" />
+      </div>
+
+      <div className="rounded-2xl border border-line bg-white p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 className="flex items-center gap-2 text-lg font-semibold"><Users className="size-5" /> আসল প্লেয়ারের সীমা</h3>
+          {data.player_limit?.is_default !== false && <span className="rounded-full bg-paper px-2 py-0.5 text-xs text-muted">ডিফল্ট সেটিং</span>}
+        </div>
+        <p className="mt-1 text-sm text-muted">
+          একটি রাউন্ডে এই সংখ্যার বেশি আসল প্লেয়ার (বট বাদে) বেট করলে সেই রাউন্ডে স্পেশাল হবে না, সাধারণ রাউন্ড হবে। বেট বন্ধ হওয়ার পর গোনা হয়। ০ দিলে শুধু আসল প্লেয়ার ছাড়া রাউন্ডে স্পেশাল হবে।
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <label htmlFor={`sr-limit-${game}`} className="font-medium">সর্বোচ্চ আসল প্লেয়ার</label>
+          <Input
+            id={`sr-limit-${game}`}
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={limitMax}
+            step={1}
+            disabled={!canManage}
+            value={limitText}
+            aria-invalid={Boolean(limitError)}
+            onChange={(event) => setLimitDraft(event.target.value)}
+            className="h-11 w-28 text-base"
+          />
+          <p className="text-sm">
+            এখন চালু: <b>{bnDigits(String(savedLimit))} জন</b> পর্যন্ত থাকলে স্পেশাল হতে পারে
+            {Number.isInteger(limitValue) && !limitError && <span className="text-muted"> · {bnDigits(String(limitValue + 1))} জন বা বেশি হলে হবে না</span>}
+          </p>
+        </div>
+        {limitError && <p className="mt-2 text-sm font-medium text-loss">{limitError}</p>}
+        <p className="mt-2 text-xs text-muted">বেশি প্লেয়ারের রাউন্ডে স্পেশাল না হওয়ায় দিনে মোট স্পেশাল উপরের &quot;দিনে গড়ে কতবার&quot;-এর চেয়ে কম হতে পারে।</p>
+        {canManage && limitChanged && (
+          <div className="mt-3 space-y-2">
+            <Textarea value={limitReason} onChange={(event) => setLimitReason(event.target.value)} rows={2} className="text-base" placeholder="কেন বদলাচ্ছেন? যেমন: বেশি প্লেয়ার থাকলে স্পেশাল বন্ধ" />
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={!limitReasonOk || saveLimit.isPending || changed} onClick={() => saveLimit.mutate(limitValue)} className="inline-flex h-11 items-center gap-2 rounded-xl bg-navy px-5 font-medium text-white disabled:opacity-40">
+                {saveLimit.isPending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />} সীমা সেভ করুন
+              </button>
+              <button type="button" onClick={() => setLimitDraft(null)} className="inline-flex h-11 items-center gap-2 rounded-xl border border-line px-4">
+                <RotateCcw className="size-4" /> বাতিল
+              </button>
+            </div>
+            {changed && <p className="text-sm text-muted">নিচের স্পেশাল সেটিংয়ে না-সেভ করা বদল আছে; আগে সেটা সেভ বা বাতিল করুন।</p>}
+          </div>
+        )}
       </div>
 
       {!canManage && <p className="rounded-xl bg-paper p-3 text-sm">শুধু সুপার অ্যাডমিন বা গেম অপারেটর এই সেটিং বদলাতে পারেন। আপনি শুধু দেখতে পারবেন।</p>}
@@ -279,6 +347,9 @@ export function SpecialRoundsTab({ game }: { game: SpecialRoundGame }) {
                       </p>
                     );
                   })}
+                  {typeof entry.new_values?.max_real_players === "number" && entry.old_values?.max_real_players !== entry.new_values.max_real_players && (
+                    <p className="mt-1">আসল প্লেয়ারের সীমা: {bnDigits(String(entry.old_values?.max_real_players ?? "—"))} → {bnDigits(String(entry.new_values.max_real_players))} জন</p>
+                  )}
                   {typeof entry.new_values?.reason === "string" && <p className="mt-1 text-muted">কারণ: {entry.new_values.reason}</p>}
                 </li>
               );
