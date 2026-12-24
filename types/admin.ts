@@ -972,12 +972,26 @@ export type HouseBalanceSettings = {
   target_margin_pct: number;
   use_round_cap: boolean;
   monthly_profit_target_coins: string;
+  monthly_target_day: number;
+  max_user_monthly_profit_coins: string;
   rtp_min_pct: number;
   rtp_max_pct: number;
   rtp_override_pct: number | null;
   global_daily_loss_limit_coins: string;
   month_floor_coins: string;
   win_style: WinStyle;
+};
+
+export type TopProfitablePlayerRow = {
+  user_id: string;
+  display_name: string | null;
+  external_user_id: string | null;
+  app_name: string | null;
+  month_net: string;
+  lifetime_net: string;
+  small_wins_only: boolean;
+  tier: "normal" | "paced" | "micro";
+  max_net_win_per_round: string | null;
 };
 
 export type HouseBalanceDashboard = {
@@ -1003,6 +1017,8 @@ export type HouseBalanceDashboard = {
     pace_profit: string;
     ahead_by: string;
     expected_remaining_wager: string;
+    target_days: number;
+    remaining_target_days: number;
     target_reached: boolean;
     rtp_in_use_pct: number;
     mode_rtp_pct: number;
@@ -1037,6 +1053,7 @@ export type HouseBalanceDashboard = {
     today: { players: number; ahead: number };
     daily: Array<{ date: string; new_players: number; returning_players: number; players: number; ahead: number }>;
   };
+  top_profitable_players?: TopProfitablePlayerRow[];
   chart: Array<{ date: string; wagered: string; profit: string; rtp_pct: number | null; cumulative_profit: string; pace_profit: string }>;
   last_decisions: Array<{ game_code: Exclude<HouseProfitGameCode, "default">; mode: string | null; reason: string | null; decided_at: string | null }>;
 };

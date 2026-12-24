@@ -48,6 +48,7 @@ export const HOUSE_PROFIT_ROUTES: Route[] = [
   { method: "GET", pattern: /^balance$/ },
   { method: "GET", pattern: /^balance\/history$/ },
   { method: "PUT", pattern: /^balance$/ },
+  { method: "PUT", pattern: /^balance\/players\/[^/]{1,200}\/small-wins$/ },
   { method: "POST", pattern: /^config\/apply-approved$/ },
   { method: "GET", pattern: new RegExp(`^config/${GAME}$`) },
   { method: "GET", pattern: new RegExp(`^config/${GAME}/history$`) },

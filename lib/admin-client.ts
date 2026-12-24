@@ -368,6 +368,11 @@ export const adminClient = {
     dashboard: () => adminFetch<import("@/types/admin").HouseBalanceDashboard>("/house-profit/balance"),
     update: (payload: { config: Partial<import("@/types/admin").HouseBalanceSettings>; reason: string }) =>
       adminFetch<{ config: import("@/types/admin").HouseBalanceSettings; updated_at: string | null }>("/house-profit/balance", { method: "PUT", body: JSON.stringify(payload) }),
+    setPlayerSmallWinsOnly: (userId: string, payload: { small_wins_only: boolean; reason?: string }) =>
+      adminFetch<{ user_id: string; small_wins_only: boolean }>(`/house-profit/balance/players/${encodeURIComponent(userId)}/small-wins`, {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      }),
   },
   outcomePlans: {
     list: () => adminFetch<import("@/types/admin").OutcomePlanList>("/house-profit/plans"),
