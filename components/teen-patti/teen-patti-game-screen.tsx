@@ -12,7 +12,7 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
-import { useCountdown } from "@/hooks/use-countdown";
+import { useCountdownActive } from "@/hooks/use-countdown";
 import { useDemoTeenPattiGame } from "@/hooks/use-demo-teen-patti-game";
 import { useTeenPattiGame } from "@/hooks/use-teen-patti-game";
 import { formatInteger } from "@/lib/format";
@@ -72,8 +72,8 @@ function resolveDeckPhase(
   hasResult: boolean,
   opening: boolean,
   winnerReady: boolean,
-  bettingRemainingMs: number,
-  drawingStartRemainingMs: number,
+  bettingOpen: boolean,
+  drawingNotStarted: boolean,
 ): DeckVisualPhase {
   if (hasResult) {
     return winnerReady ? "winner" : "flipping";
@@ -83,8 +83,8 @@ function resolveDeckPhase(
     return "turning";
   }
   if (status === "betting_locked" || status === "betting_open") {
-    if (status === "betting_open" && bettingRemainingMs > 0) return "idle";
-    return drawingStartRemainingMs > 0 ? "dealing" : "turning";
+    if (status === "betting_open" && bettingOpen) return "idle";
+    return drawingNotStarted ? "dealing" : "turning";
   }
   return "idle";
 }
@@ -239,7 +239,7 @@ function TeenPattiGameScreenView({
       "");
 
   const isBetting = round?.status === "betting_open";
-  const bettingRemainingMs = useCountdown(
+  const bettingOpen = useCountdownActive(
     isBetting ? round?.betting_ends_at : null,
     serverOffsetMs,
   );
@@ -251,7 +251,7 @@ function TeenPattiGameScreenView({
     if (!Number.isFinite(bettingEndsMs)) return null;
     return new Date(bettingEndsMs + round.lock_duration_ms).toISOString();
   }, [round]);
-  const drawingStartRemainingMs = useCountdown(
+  const drawingNotStarted = useCountdownActive(
     round?.status === "betting_open" || round?.status === "betting_locked"
       ? drawingStartsAt
       : null,
@@ -261,7 +261,7 @@ function TeenPattiGameScreenView({
   const canBet =
     snapshot?.game.status === "active" &&
     isBetting &&
-    bettingRemainingMs > 0 &&
+    bettingOpen &&
     Boolean(effectiveSelectedChip);
   const rakePercent = (
     (round?.rake_bps ?? snapshot?.active_config.rake_bps ?? 0) / 100
@@ -543,8 +543,8 @@ function TeenPattiGameScreenView({
     hasResult,
     openingRoundId === round?.id,
     Boolean(resultKey && winnerReadyResultKey === resultKey),
-    bettingRemainingMs,
-    drawingStartRemainingMs,
+    bettingOpen,
+    drawingNotStarted,
   );
   const currentPlayer = snapshot.player ?? {
     user_id: snapshot.wallet.user_id,
@@ -821,7 +821,7 @@ function TeenPattiGameScreenView({
                   : snapshot.game.status !== "active"
                     ? "This table is temporarily unavailable"
                     : isBetting
-                      ? bettingRemainingMs <= 0
+                      ? !bettingOpen
                         ? "Betting is closing"
                         : "No chip is available within your balance and limits"
                       : deckPhase === "dealing"
@@ -857,7 +857,7 @@ function TeenPattiGameScreenView({
               chips={chips}
               selected={effectiveSelectedChip}
               onChange={handleChipSelect}
-              disabled={!isBetting || bettingRemainingMs <= 0}
+              disabled={!isBetting || !bettingOpen}
               disabledAmounts={disabledChipAmounts}
             />
           </div>

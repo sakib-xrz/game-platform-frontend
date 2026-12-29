@@ -12,7 +12,7 @@ import { Lucky77OptionCard } from "@/components/lucky-77/lucky-77-option-card";
 import { Lucky77ResultModal } from "@/components/lucky-77/lucky-77-result-modal";
 import { Lucky77LeaderboardModal } from "@/components/lucky-77/lucky-77-leaderboard-modal";
 import { Lucky77Wheel } from "@/components/lucky-77/lucky-77-wheel";
-import { useCountdown } from "@/hooks/use-countdown";
+import { useCountdownActive } from "@/hooks/use-countdown";
 import { useGameSound } from "@/hooks/use-game-sound";
 import { useDemoGreedyGame } from "@/hooks/use-demo-greedy-game";
 import { useLucky77Game } from "@/hooks/use-lucky-77-game";
@@ -168,7 +168,7 @@ function Lucky77GameScreenView({
         .sort((left, right) => left.display_order - right.display_order),
     [snapshot?.active_config?.chip_values, snapshot?.round?.chip_values],
   );
-  const bettingMs = useCountdown(
+  const bettingOpen = useCountdownActive(
     snapshot?.round?.status === "betting_open"
       ? snapshot.round.betting_ends_at
       : null,
@@ -238,7 +238,7 @@ function Lucky77GameScreenView({
   const canBet = Boolean(
     snapshot?.game.status === "active" &&
     snapshot.round?.status === "betting_open" &&
-    bettingMs > 0 &&
+    bettingOpen &&
     effectiveSelectedChip,
   );
 

@@ -14,7 +14,7 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
-import { useCountdown } from "@/hooks/use-countdown";
+import { useCountdown, useCountdownActive } from "@/hooks/use-countdown";
 import { useGameSound } from "@/hooks/use-game-sound";
 import { useDemoGreedyGame } from "@/hooks/use-demo-greedy-game";
 import { DemoSpecialControls } from "@/components/greedy/demo-special-controls";
@@ -310,7 +310,7 @@ function GreedyGameScreenView({
     isDrawing ? snapshot?.round?.result_reveal_at : null,
     serverOffsetMs,
   );
-  const bettingRemainingMs = useCountdown(
+  const bettingOpen = useCountdownActive(
     snapshot?.round?.status === "betting_open"
       ? snapshot.round.betting_ends_at
       : null,
@@ -319,7 +319,7 @@ function GreedyGameScreenView({
   const effectivePhase: RoundStatus | null = !snapshot?.round
     ? null
     : snapshot.round.status === "betting_open" &&
-        (!snapshot.round.betting_ends_at || bettingRemainingMs <= 0)
+        (!snapshot.round.betting_ends_at || !bettingOpen)
       ? "betting_locked"
       : snapshot.round.status;
   const winnerId = snapshot?.round?.result?.winning_option.id ?? null;
@@ -453,7 +453,7 @@ function GreedyGameScreenView({
     snapshot?.game.status === "active" &&
     !operatorHeld &&
     effectivePhase === "betting_open" &&
-    bettingRemainingMs > 0 &&
+    bettingOpen &&
     !walletLockReason;
   // Each tap is its own bet with its own request id (the server makes each
   // one idempotent), so a tap in flight never blocks the next one.

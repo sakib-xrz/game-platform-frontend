@@ -13,7 +13,7 @@ import { ClassicRecentResults } from "@/components/greedy-classic/classic-recent
 import { ClassicResultModal } from "@/components/greedy-classic/classic-result-modal";
 import { ClassicLeaderboardModal } from "@/components/greedy-classic/classic-leaderboard-modal";
 import { ClassicTutorialGuide } from "@/components/greedy-classic/classic-tutorial-guide";
-import { useCountdown } from "@/hooks/use-countdown";
+import { useCountdown, useCountdownActive } from "@/hooks/use-countdown";
 import { useGameSound } from "@/hooks/use-game-sound";
 import { useDemoGreedyGame } from "@/hooks/use-demo-greedy-game";
 import { DemoSpecialControls } from "@/components/greedy/demo-special-controls";
@@ -193,7 +193,7 @@ function GreedyClassicGameScreenView({
     isDrawing ? snapshot?.round?.result_reveal_at : null,
     serverOffsetMs,
   );
-  const bettingMs = useCountdown(
+  const bettingOpen = useCountdownActive(
     snapshot?.round?.status === "betting_open"
       ? snapshot.round.betting_ends_at
       : null,
@@ -327,7 +327,7 @@ function GreedyClassicGameScreenView({
   const canBet =
     snapshot?.game.status === "active" &&
     snapshot?.round?.status === "betting_open" &&
-    bettingMs > 0 &&
+    bettingOpen &&
     Boolean(effectiveSelectedChip);
   const runtimeHeld = snapshot?.runtime.status !== "running";
   const roundStillFinishing = Boolean(
@@ -668,7 +668,7 @@ function GreedyClassicGameScreenView({
             snapshot.game.status !== "active" ||
             !snapshot.round ||
             snapshot.round.status !== "betting_open" ||
-            bettingMs <= 0
+            !bettingOpen
           }
           disabledAmounts={disabledChipAmounts}
         />
