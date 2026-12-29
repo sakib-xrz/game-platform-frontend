@@ -39,6 +39,7 @@ import {
 import { isGameApprovalExempt } from "@/lib/admin-permissions";
 import { GAME_NAMES_BN } from "@/lib/house-profit-labels";
 import { cn } from "@/lib/utils";
+import { SpecialRoundsGlobalSwitch } from "@/components/admin/special-rounds/special-rounds-global-switch";
 import type { HouseBalanceSettings, PacingMode, WinStyle } from "@/types/admin";
 
 const PACING_OPTIONS: Array<{ value: PacingMode; label: string }> = [
@@ -508,6 +509,7 @@ export function BalanceSystem() {
 
   return (
     <div className="space-y-6">
+      <SpecialRoundsGlobalSwitch />
       <div
         className={cn(
           "rounded-2xl border p-4",

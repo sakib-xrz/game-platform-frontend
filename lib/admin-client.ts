@@ -351,6 +351,10 @@ export const adminClient = {
       adminFetch<import("@/types/admin").HouseProfitChangeResult>(`/house-profit/config/${encodeURIComponent(gameCode)}/restore`, { method: "POST", body: JSON.stringify({ audit_log_id: auditLogId, reason }) }),
   },
   specialRounds: {
+    /** One on/off switch for special rounds in every game. */
+    globalSwitch: () => adminFetch<import("@/types/admin").SpecialRoundGlobalSwitch>("/special-rounds/global"),
+    setGlobalSwitch: (payload: { enabled: boolean; reason: string }) =>
+      adminFetch<import("@/types/admin").SpecialRoundGlobalSwitch>("/special-rounds/global", { method: "PUT", body: JSON.stringify(payload) }),
     overview: (game: import("@/types/admin").SpecialRoundGame) =>
       adminFetch<import("@/types/admin").SpecialRoundOverview>(`/special-rounds/${encodeURIComponent(game)}`),
     history: (game: import("@/types/admin").SpecialRoundGame) =>

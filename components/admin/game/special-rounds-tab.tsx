@@ -14,6 +14,7 @@ import { notifyAdminError } from "@/lib/admin-error-notify";
 import { formatCoins, formatDateTime } from "@/lib/admin-format";
 import { permissionsFor } from "@/lib/admin-permissions";
 import { cn } from "@/lib/utils";
+import { SpecialRoundsGlobalSwitch } from "@/components/admin/special-rounds/special-rounds-global-switch";
 import type { SpecialRoundGame, SpecialRoundTypeInput, SpecialRoundTypeStatus } from "@/types/admin";
 
 const bnDigits = (value: string) => value.replace(/\d/g, (digit) => "০১২৩৪৫৬৭৮৯"[Number(digit)]!);
@@ -222,6 +223,7 @@ export function SpecialRoundsTab({ game }: { game: SpecialRoundGame }) {
 
   return (
     <div className="space-y-4">
+      <SpecialRoundsGlobalSwitch compact />
       <div className="grid gap-3 sm:grid-cols-3">
         <StatCard label="দিনে গড়ে রাউন্ড" value={bnDigits(Math.round(data.rounds_per_day).toLocaleString("en-US"))} hint={data.cycle_source === "observed" ? `সাম্প্রতিক রাউন্ডের আসল সময় থেকে (প্রতি রাউন্ড ~${bnDigits((data.cycle_ms / 1000).toFixed(1))} সেকেন্ড)` : "সেটিংয়ের সময় থেকে (ইতিহাস কম)"} />
         <StatCard label="কীভাবে কাজ করে" value={<span className="text-base font-medium">প্রতিটি রাউন্ড আলাদা ড্র</span>} hint="আগে থেকে কোনো রাউন্ড ঠিক করা থাকে না; কোনো দিন ০ বার, কোনো দিন ২-৩ বার হতে পারে।" />

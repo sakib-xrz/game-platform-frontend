@@ -97,6 +97,8 @@ export const GAME_OPS_ROUTES: Route[] = [
 /** Special rounds (Greedy Salad/Pizza, Monk Wheel FRUITS/JACKPOT). */
 const SPECIAL_GAME = "(greedy|greedy-classic)";
 export const SPECIAL_ROUND_ROUTES: Route[] = [
+  { method: "GET", pattern: /^global$/ },
+  { method: "PUT", pattern: /^global$/ },
   { method: "GET", pattern: new RegExp(`^${SPECIAL_GAME}$`) },
   { method: "GET", pattern: new RegExp(`^${SPECIAL_GAME}/history$`) },
   { method: "POST", pattern: new RegExp(`^${SPECIAL_GAME}/preview$`) },

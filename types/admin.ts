@@ -1103,8 +1103,12 @@ export type SpecialRoundTypeStatus = SpecialRoundTypeDescription & {
   money_yesterday: SpecialRoundMoney;
 };
 
+export type SpecialRoundGlobalSwitch = { enabled: boolean; updated_at: string | null; updated_by: string | null };
+
 export type SpecialRoundOverview = {
   game_code: SpecialRoundGame;
+  /** Central switch for all games; false = no special rounds anywhere. */
+  global_enabled?: boolean;
   rounds_per_day: number;
   cycle_ms: number;
   cycle_source: "observed" | "config";
