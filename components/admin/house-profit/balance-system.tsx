@@ -1,5 +1,6 @@
 "use client";
 
+import { settledTotals } from "./settled-totals";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Loader2, RotateCcw, Send } from "lucide-react";
@@ -93,7 +94,7 @@ const FIELDS: Record<Key, FieldMeta> = {
   },
   monthly_profit_target_coins: {
     label: "মাসিক লাভের লক্ষ্য",
-    help: "এক মাসে কোম্পানি সব গেম মিলিয়ে মোট কত লাভ রাখবে। নির্ধারিত তারিখের (যেমন ২০ তারিখ) মধ্যেই এই পুরো লক্ষ্য পূরণ করা হবে।",
+    help: "এক মাসে কোম্পানি সব গেম মিলিয়ে মোট কত লাভ রাখবে। নির্ধারিত তারিখের (যেমন ২০ তারিখ) মধ্যেই এই লক্ষ্য পূরণের চেষ্টা করা হয়। লাভ নিশ্চিত নয়।",
     kind: "coins",
   },
   monthly_target_day: {
@@ -295,7 +296,9 @@ export function BalanceSystem() {
   if (!dashboard.data || !form)
     return <SkeletonBlock className="h-128 w-full" />;
   const data = dashboard.data;
-  const { month, pacing, limits, players } = data;
+  const { pacing, limits, players } = data;
+  const month = { ...data.month, ...settledTotals(data.chart) };
+  const today = settledTotals(data.chart.slice(-1));
   const set = <K extends Key>(key: K, value: HouseBalanceSettings[K]) =>
     setForm((current) => (current ? { ...current, [key]: value } : current));
   const progressPct =
@@ -310,7 +313,8 @@ export function BalanceSystem() {
     Math.min(data.config.monthly_target_day ?? 20, month.days_in_month),
   );
   const pacePct = Math.min(100, (month.days_elapsed / targetDays) * 100);
-  const ahead = BigInt(pacing.ahead_by) >= 0n;
+  const difference = BigInt(month.profit) - BigInt(month.target);
+  const ahead = difference >= 0n;
   const share = (part: number, whole: number) =>
     whole > 0 ? `${Math.round((part / whole) * 100)}%` : "—";
   const savedDaily = data.config.pacing_mode === "daily_margin";
@@ -533,21 +537,21 @@ export function BalanceSystem() {
       {savedDaily && (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard
-            label="আজ কোম্পানির লাভ"
-            value={<ProfitLoss value={data.today.profit} />}
+            label="আজকের গেমের ফল (কয়েন)"
+            value={<ProfitLoss value={today.profit} />}
             hint={
               <>
-                আজ মোট বেট <Coins value={data.today.wagered} />
+                আজ মোট বেট <Coins value={today.wagered} />
               </>
             }
-            tone={BigInt(data.today.profit) < 0n ? "loss" : "profit"}
+            tone={BigInt(today.profit) < 0n ? "loss" : "profit"}
           />
           <StatCard
             label="আজ প্লেয়াররা ফেরত পেয়েছে"
             value={
-              data.today.actual_rtp_pct === null
+              today.rtp_pct === null
                 ? "—"
-                : formatPct(data.today.actual_rtp_pct, 2)
+                : formatPct(today.rtp_pct, 2)
             }
             hint={`লক্ষ্য ${formatPct(data.today.base_rtp_pct)}`}
           />
@@ -581,7 +585,7 @@ export function BalanceSystem() {
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="এ মাসে কোম্পানির লাভ"
+          label="মাসিক গেমের ফল (স্পেশালসহ, কয়েন)"
           value={<ProfitLoss value={month.profit} />}
           hint={
             savedDaily ? (
@@ -591,7 +595,7 @@ export function BalanceSystem() {
             ) : (
               <>
                 লক্ষ্য <Coins value={month.target} /> ·{" "}
-                {Math.round(progressPct)}% পূরণ
+                {progressPct.toFixed(2)}% পূরণ
               </>
             )
           }
@@ -599,21 +603,21 @@ export function BalanceSystem() {
         />
         {!savedDaily && (
           <StatCard
-            label="লক্ষ্যের তুলনায়"
+            label="মাসিক লক্ষ্যের তুলনায়"
             value={
               ahead ? (
                 <span className="text-ledger">
-                  আগে <Coins value={pacing.ahead_by} />
+                  বাড়তি <Coins value={difference.toString()} />
                 </span>
               ) : (
                 <span className="text-loss">
-                  পিছিয়ে <Coins value={pacing.ahead_by.replace(/^-/, "")} />
+                  ঘাটতি <Coins value={(-difference).toString()} />
                 </span>
               )
             }
             hint={
               <>
-                আজ পর্যন্ত সোজা হিসাবে থাকার কথা{" "}
+                আজ পর্যন্ত আনুপাতিক লক্ষ্য{" "}
                 <Coins value={pacing.pace_profit} />
               </>
             }
@@ -630,7 +634,7 @@ export function BalanceSystem() {
           }
         />
         <StatCard
-          label="আজকের লসের জায়গা বাকি"
+          label="আজকের অবশিষ্ট লস সীমা (স্পেশাল বাদে)"
           value={<Coins value={limits.global_loss_room} />}
           hint={
             <>
@@ -657,7 +661,7 @@ export function BalanceSystem() {
           <div
             className="relative mt-2 h-3 rounded-full bg-paper"
             role="img"
-            aria-label={`লক্ষ্যের ${Math.round(progressPct)}% পূরণ, ${targetDays} তারিখের সময়সীমার ${Math.round(pacePct)}% সময় গেছে`}
+            aria-label={`লক্ষ্যের ${progressPct.toFixed(2)}% পূরণ, ${targetDays} তারিখের সময়সীমার ${Math.round(pacePct)}% সময় গেছে`}
           >
             <div
               className="h-3 rounded-full bg-ledger"
