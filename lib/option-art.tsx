@@ -13,42 +13,42 @@ const FOOD_PRESENTATIONS = {
   HOT_DOG: {
     name: "Hot dog",
     emoji: "🌭",
-    art: "/assets/greedy/hot-dog.png",
+    art: "/assets/greedy/hot-dog.webp",
   },
   KEBAB: {
     name: "Barbecue kebab",
     emoji: "🍢",
-    art: "/assets/greedy/kebab.png",
+    art: "/assets/greedy/kebab.webp",
   },
   HAM: {
     name: "Ham",
     emoji: "🍖",
-    art: "/assets/greedy/ham.png",
+    art: "/assets/greedy/ham.webp",
   },
   STEAK: {
     name: "Grilled steak",
     emoji: "🥩",
-    art: "/assets/greedy/steak.png",
+    art: "/assets/greedy/steak.webp",
   },
   CARROT: {
     name: "Carrot",
     emoji: "🥕",
-    art: "/assets/greedy/carrot.png",
+    art: "/assets/greedy/carrot.webp",
   },
   CORN: {
     name: "Corn",
     emoji: "🌽",
-    art: "/assets/greedy/corn.png",
+    art: "/assets/greedy/corn.webp",
   },
   CABBAGE: {
     name: "Cabbage",
     emoji: "🥬",
-    art: "/assets/greedy/cabbage.png",
+    art: "/assets/greedy/cabbage.webp",
   },
   TOMATO: {
     name: "Tomato",
     emoji: "🍅",
-    art: "/assets/greedy/tomato.png",
+    art: "/assets/greedy/tomato.webp",
   },
 } as const satisfies Record<string, FoodPresentation>;
 

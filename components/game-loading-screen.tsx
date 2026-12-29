@@ -30,56 +30,56 @@ const GAME_META = {
 
 const GREEDY_FOODS = [
   {
-    src: "/assets/greedy/hot-dog.png",
+    src: "/assets/greedy/hot-dog.webp",
     x: "50%",
     y: "2%",
     rotate: "-8deg",
     delay: "-0.2s",
   },
   {
-    src: "/assets/greedy/kebab.png",
+    src: "/assets/greedy/kebab.webp",
     x: "78%",
     y: "13%",
     rotate: "16deg",
     delay: "-0.7s",
   },
   {
-    src: "/assets/greedy/ham.png",
+    src: "/assets/greedy/ham.webp",
     x: "91%",
     y: "45%",
     rotate: "10deg",
     delay: "-1.1s",
   },
   {
-    src: "/assets/greedy/steak.png",
+    src: "/assets/greedy/steak.webp",
     x: "79%",
     y: "77%",
     rotate: "-9deg",
     delay: "-0.4s",
   },
   {
-    src: "/assets/greedy/carrot.png",
+    src: "/assets/greedy/carrot.webp",
     x: "50%",
     y: "90%",
     rotate: "-12deg",
     delay: "-1.3s",
   },
   {
-    src: "/assets/greedy/corn.png",
+    src: "/assets/greedy/corn.webp",
     x: "20%",
     y: "77%",
     rotate: "-20deg",
     delay: "-0.9s",
   },
   {
-    src: "/assets/greedy/cabbage.png",
+    src: "/assets/greedy/cabbage.webp",
     x: "8%",
     y: "45%",
     rotate: "8deg",
     delay: "-0.1s",
   },
   {
-    src: "/assets/greedy/tomato.png",
+    src: "/assets/greedy/tomato.webp",
     x: "21%",
     y: "13%",
     rotate: "-8deg",
@@ -89,56 +89,56 @@ const GREEDY_FOODS = [
 
 const GREEDY_CLASSIC_FOODS = [
   {
-    src: "/assets/greedy-classic/hot-dog.png",
+    src: "/assets/greedy-classic/hot-dog.webp",
     x: "50%",
     y: "2%",
     rotate: "-8deg",
     delay: "-0.2s",
   },
   {
-    src: "/assets/greedy-classic/kebab.png",
+    src: "/assets/greedy-classic/kebab.webp",
     x: "78%",
     y: "13%",
     rotate: "16deg",
     delay: "-0.7s",
   },
   {
-    src: "/assets/greedy-classic/ham.png",
+    src: "/assets/greedy-classic/ham.webp",
     x: "91%",
     y: "45%",
     rotate: "10deg",
     delay: "-1.1s",
   },
   {
-    src: "/assets/greedy-classic/steak.png",
+    src: "/assets/greedy-classic/steak.webp",
     x: "79%",
     y: "77%",
     rotate: "-9deg",
     delay: "-0.4s",
   },
   {
-    src: "/assets/greedy-classic/carrot.png",
+    src: "/assets/greedy-classic/carrot.webp",
     x: "50%",
     y: "90%",
     rotate: "-12deg",
     delay: "-1.3s",
   },
   {
-    src: "/assets/greedy-classic/corn.png",
+    src: "/assets/greedy-classic/corn.webp",
     x: "20%",
     y: "77%",
     rotate: "-20deg",
     delay: "-0.9s",
   },
   {
-    src: "/assets/greedy-classic/cabbage.png",
+    src: "/assets/greedy-classic/cabbage.webp",
     x: "8%",
     y: "45%",
     rotate: "8deg",
     delay: "-0.1s",
   },
   {
-    src: "/assets/greedy-classic/tomato.png",
+    src: "/assets/greedy-classic/tomato.webp",
     x: "21%",
     y: "13%",
     rotate: "-8deg",
@@ -148,15 +148,15 @@ const GREEDY_CLASSIC_FOODS = [
 
 const THRONES = [
   {
-    src: "/assets/teen-patti/throne-green.png",
+    src: "/assets/teen-patti/throne-green.webp",
     className: "game-boot__throne--green",
   },
   {
-    src: "/assets/teen-patti/throne-blue.png",
+    src: "/assets/teen-patti/throne-blue.webp",
     className: "game-boot__throne--blue",
   },
   {
-    src: "/assets/teen-patti/throne-pink.png",
+    src: "/assets/teen-patti/throne-pink.webp",
     className: "game-boot__throne--pink",
   },
 ] as const;
@@ -202,7 +202,7 @@ function GreedyLoadingArt() {
       <span className="game-boot__platter-halo" />
       <span className="game-boot__platter">
         <Image
-          src="/assets/greedy/center-feast.png"
+          src="/assets/greedy/center-feast.webp"
           alt=""
           fill
           sizes="(max-width: 480px) 38vw, 172px"
@@ -245,7 +245,7 @@ function GreedyClassicLoadingArt() {
       <span className="game-boot__platter-halo game-boot__classic-platter-halo" />
       <span className="game-boot__platter game-boot__classic-platter">
         <Image
-          src="/assets/greedy-classic/center-feast.png"
+          src="/assets/greedy-classic/center-feast.webp"
           alt=""
           fill
           sizes="(max-width: 480px) 38vw, 172px"
@@ -255,7 +255,7 @@ function GreedyClassicLoadingArt() {
       </span>
       <span className="game-boot__classic-token">
         <Image
-          src="/assets/greedy-classic/silver-token.png"
+          src="/assets/greedy-classic/silver-token.webp"
           alt=""
           fill
           sizes="38px"
@@ -275,7 +275,7 @@ function TeenPattiLoadingArt() {
       <span className="game-boot__royal-glow" />
       <span className="game-boot__royal-frame">
         <Image
-          src="/assets/teen-patti/game-card.png"
+          src="/assets/teen-patti/game-card.webp"
           alt=""
           fill
           sizes="(max-width: 480px) 82vw, 390px"
@@ -344,7 +344,7 @@ function Lucky77LoadingArt() {
               <b>77</b>
             ) : (
               <Image
-                src={code === "APPLE" ? "/assets/lucky-77/apple.png" : "/assets/lucky-77/watermelon.png"}
+                src={code === "APPLE" ? "/assets/lucky-77/apple.webp" : "/assets/lucky-77/watermelon.webp"}
                 alt=""
                 fill
                 sizes="54px"

@@ -58,7 +58,7 @@ export function ClassicTutorialGuide({
         <div className="gc-tutorial-hand-wrap">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/assets/greedy-classic/tutorial-hand.png"
+            src="/assets/greedy-classic/tutorial-hand.webp"
             alt=""
             className="gc-tutorial-hand-img"
           />

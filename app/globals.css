@@ -488,7 +488,7 @@ a:focus-visible {
   width: calc(5.8 * var(--gm-u));
   height: calc(5.8 * var(--gm-u));
   transform: rotate(-15deg);
-  background: url("/assets/greedy/diamond.png") center / contain no-repeat;
+  background: url("/assets/greedy/diamond.webp") center / contain no-repeat;
 }
 
 .machine-decoration--gem-right {
@@ -497,7 +497,7 @@ a:focus-visible {
   width: calc(5.3 * var(--gm-u));
   height: calc(5.3 * var(--gm-u));
   transform: rotate(15deg);
-  background: url("/assets/greedy/diamond.png") center / contain no-repeat;
+  background: url("/assets/greedy/diamond.webp") center / contain no-repeat;
 }
 
 .option-node-wrap {

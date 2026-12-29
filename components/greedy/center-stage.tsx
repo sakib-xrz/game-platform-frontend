@@ -52,7 +52,7 @@ export function CenterStage({
         {/* Decorative food-wheel centerpiece; outcome artwork remains server-driven in the result UI. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/assets/greedy/center-feast.png"
+          src="/assets/greedy/center-feast.webp"
           alt=""
           aria-hidden="true"
           className="center-stage__platter"

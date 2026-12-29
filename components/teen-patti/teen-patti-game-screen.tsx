@@ -51,9 +51,9 @@ const WINNER_REVEAL_MS = 1_420;
 const PAYOUT_SOUND_MS = 1_470;
 
 const HISTORY_AVATAR_BY_TONE: Record<string, string> = {
-  green: "/assets/teen-patti/avatar-emerald.png",
-  blue: "/assets/teen-patti/avatar-sapphire.png",
-  pink: "/assets/teen-patti/avatar-ruby.png",
+  green: "/assets/teen-patti/avatar-emerald.webp",
+  blue: "/assets/teen-patti/avatar-sapphire.webp",
+  pink: "/assets/teen-patti/avatar-ruby.webp",
 };
 
 const TONE_BY_CODE: Record<string, string> = {

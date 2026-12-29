@@ -26,18 +26,18 @@ export type DeckVisualPhase =
 const DECK_ART = [
   {
     tone: "green",
-    throne: "/assets/teen-patti/throne-green.png",
-    avatar: "/assets/teen-patti/avatar-emerald.png",
+    throne: "/assets/teen-patti/throne-green.webp",
+    avatar: "/assets/teen-patti/avatar-emerald.webp",
   },
   {
     tone: "blue",
-    throne: "/assets/teen-patti/throne-blue.png",
-    avatar: "/assets/teen-patti/avatar-sapphire.png",
+    throne: "/assets/teen-patti/throne-blue.webp",
+    avatar: "/assets/teen-patti/avatar-sapphire.webp",
   },
   {
     tone: "pink",
-    throne: "/assets/teen-patti/throne-pink.png",
-    avatar: "/assets/teen-patti/avatar-ruby.png",
+    throne: "/assets/teen-patti/throne-pink.webp",
+    avatar: "/assets/teen-patti/avatar-ruby.webp",
   },
 ] as const;
 

@@ -417,7 +417,7 @@ function GreedyClassicGameScreenView({
         <section className="gc-fatal" role="alert">
           <span className="gc-fatal__art" aria-hidden="true">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/assets/greedy-classic/pause-platter.png" alt="" />
+            <img src="/assets/greedy-classic/pause-platter.webp" alt="" />
           </span>
           <small>Monkey Wheel</small>
           <h1>Game unavailable</h1>
@@ -610,12 +610,12 @@ function GreedyClassicGameScreenView({
 
         <div className={clsx("gc-kiosk gc-kiosk--salad", cornerClass("left"))} aria-hidden="true">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/assets/greedy-classic/salad.png" alt="" />
+          <img src="/assets/greedy-classic/salad.webp" alt="" />
           <span>FRUITS</span>
         </div>
         <div className={clsx("gc-kiosk gc-kiosk--pizza", cornerClass("right"))} aria-hidden="true">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/assets/greedy-classic/pizza.png" alt="" />
+          <img src="/assets/greedy-classic/pizza.webp" alt="" />
           <span>JACKPOT</span>
         </div>
         {specialRevealed && snapshot.round?.result?.special ? (
@@ -684,7 +684,7 @@ function GreedyClassicGameScreenView({
         >
           <span className="gc-hold__glow" aria-hidden="true" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/assets/greedy-classic/pause-platter.png" alt="" />
+          <img src="/assets/greedy-classic/pause-platter.webp" alt="" />
           <small>Monkey Wheel</small>
           <h1 id="gc-hold-title">
             {gameUnavailable ? "Temporarily unavailable" : "Game is paused"}
@@ -731,7 +731,7 @@ function GreedyClassicGameScreenView({
             </button>
             <span aria-hidden="true">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/assets/greedy-classic/center-wheel-hub.png" alt="" />
+              <img src="/assets/greedy-classic/center-wheel-hub.webp" alt="" />
             </span>
             <small>Monkey Wheel</small>
             <h2 id="gc-help-title">Game Guide</h2>

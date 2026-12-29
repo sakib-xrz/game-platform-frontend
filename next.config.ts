@@ -24,6 +24,15 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // Game art: kept by the browser for a week (and reused while it
+        // refreshes), so a returning player on a slow network does not
+        // download every image again. A changed image should get a new file name.
+        source: "/assets/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=2592000" },
+        ],
+      },
+      {
         source: "/(.*)",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },

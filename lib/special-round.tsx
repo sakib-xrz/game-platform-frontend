@@ -24,8 +24,8 @@ const PRESENTATION: Record<SpecialGameKind, Record<string, SpecialPresentation>>
     PIZZA: { label: "Pizza", emoji: "🍕" },
   },
   "greedy-classic": {
-    FRUITS: { label: "FRUITS", emoji: "🍌", art: "/assets/greedy-classic/salad.png" },
-    JACKPOT: { label: "JACKPOT", emoji: "👑", art: "/assets/greedy-classic/pizza.png" },
+    FRUITS: { label: "FRUITS", emoji: "🍌", art: "/assets/greedy-classic/salad.webp" },
+    JACKPOT: { label: "JACKPOT", emoji: "👑", art: "/assets/greedy-classic/pizza.webp" },
   },
 };
 

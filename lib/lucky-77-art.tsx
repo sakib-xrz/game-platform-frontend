@@ -2,9 +2,9 @@ import Image from "next/image";
 import clsx from "clsx";
 
 export const LUCKY_77_LOCAL_ART: Record<string, string> = {
-  APPLE: "/assets/lucky-77/apple.png",
-  WATERMELON: "/assets/lucky-77/watermelon.png",
-  SEVENTY_SEVEN: "/assets/lucky-77/seven-emblem.png",
+  APPLE: "/assets/lucky-77/apple.webp",
+  WATERMELON: "/assets/lucky-77/watermelon.webp",
+  SEVENTY_SEVEN: "/assets/lucky-77/seven-emblem.webp",
 };
 
 export const LUCKY_77_LABELS: Record<string, string> = {

@@ -68,7 +68,7 @@ export function ClassicCenterDial({
       <div className="gc-dial__inner" aria-hidden="true">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/assets/greedy-classic/center-wheel-hub.png"
+          src="/assets/greedy-classic/center-wheel-hub.webp"
           alt=""
           className="gc-dial__feast"
         />
