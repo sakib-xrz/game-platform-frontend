@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  advanceGreedyDrawMotion,
   advanceGreedyDrawStep,
+  greedyDrawMotionStep,
+  type GreedyDrawMotion,
   greedyDrawFocusIndex,
   greedyDrawPlan,
   greedyDrawStepIndex,
@@ -333,5 +336,155 @@ describe("late arrival and frame stepping", () => {
       previous = index;
     }
     expect(previous).toBe(stopIndex);
+  });
+});
+
+type SimOptions = {
+  durationMs: number;
+  optionCount?: number;
+  frameMs?: number;
+  latencyMs?: number;
+  stopIndex: number | null;
+  /** Server ms at which the winner becomes known (default: from the start). */
+  stopKnownAtMs?: number;
+  /** Server-offset jumps: at server ms `at`, the client's offset becomes `offset`. */
+  offsetChanges?: Array<{ at: number; offset: number }>;
+};
+
+function simulateDraw({
+  durationMs,
+  optionCount = 8,
+  frameMs = 1000 / 60,
+  latencyMs = 300,
+  stopIndex,
+  stopKnownAtMs = 0,
+  offsetChanges = [],
+}: SimOptions) {
+  const changes: Array<{ ms: number; index: number }> = [];
+  let motion: GreedyDrawMotion | null = null;
+  let last = -1;
+  const localStartMs = startedMs + latencyMs;
+  for (let ms = latencyMs; ms <= durationMs + 200; ms += frameMs) {
+    // Real server time is startedMs + ms; the client's clock estimate may be off.
+    const offset = offsetChanges.filter((change) => change.at <= ms).at(-1)?.offset ?? 0;
+    vi.setSystemTime(startedMs + ms - offset);
+    const plan = greedyDrawPlan({
+      optionCount,
+      durationMs,
+      drawingMs: Math.max(0, durationMs - ms),
+      stopIndex: ms >= stopKnownAtMs ? stopIndex : null,
+      drawingStartedAt: STARTED,
+      resultRevealAt: revealAt(durationMs),
+      serverOffsetMs: offset,
+      localStartMs,
+    })!;
+    motion = advanceGreedyDrawMotion(motion, plan, ms);
+    const index = greedyDrawStepIndex(greedyDrawMotionStep(motion, plan), plan);
+    if (index !== last) {
+      changes.push({ ms, index });
+      last = index;
+    }
+  }
+  return changes;
+}
+
+function expectWalk(changes: Array<{ ms: number; index: number }>, count: number) {
+  expect(changes[0].index).toBe(0);
+  for (let i = 1; i < changes.length; i += 1) {
+    expect(circularDelta(changes[i - 1].index, changes[i].index, count)).toBe(1);
+  }
+}
+
+function fastestDwellMs(changes: Array<{ ms: number }>) {
+  let fastest = Infinity;
+  for (let i = 1; i < changes.length - 1; i += 1) {
+    fastest = Math.min(fastest, changes[i + 1].ms - changes[i].ms);
+  }
+  return fastest;
+}
+
+describe("speed-based draw motion", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("walks every card in order, never faster than 12 cards/s, and rests on the winner at the reveal", () => {
+    for (const durationMs of [3_000, 5_000, 10_000, 15_000]) {
+      for (const stopIndex of [0, 3, 7]) {
+        const changes = simulateDraw({ durationMs, stopIndex });
+        expectWalk(changes, 8);
+        const landed = changes.at(-1)!;
+        expect(landed.index).toBe(stopIndex);
+        expect(landed.ms).toBeGreaterThan(durationMs - 1_200);
+        expect(landed.ms).toBeLessThanOrEqual(durationMs);
+        // 83 ms per card at top speed, minus one 60 fps frame of quantisation.
+        expect(fastestDwellMs(changes)).toBeGreaterThanOrEqual(1000 / 12 - 17);
+      }
+    }
+  });
+
+  it("starts gently instead of flat out", () => {
+    const changes = simulateDraw({ durationMs: 10_000, stopIndex: 4 });
+    const firstDwell = changes[1].ms - changes[0].ms;
+    expect(firstDwell).toBeGreaterThan(150);
+  });
+
+  it("slows down steadily: each late card stays lit at least as long as the one before", () => {
+    const changes = simulateDraw({ durationMs: 10_000, stopIndex: 6 });
+    const dwell = changes.slice(1).map((change, i) => change.ms - changes[i].ms);
+    const tail = dwell.slice(-12);
+    for (let i = 1; i < tail.length; i += 1) {
+      expect(tail[i]).toBeGreaterThanOrEqual(tail[i - 1] - 17);
+    }
+  });
+
+  it("absorbs a winner learned mid-draw without skipping or sprinting", () => {
+    const changes = simulateDraw({ durationMs: 10_000, stopIndex: 7, stopKnownAtMs: 4_000 });
+    expectWalk(changes, 8);
+    expect(changes.at(-1)!.index).toBe(7);
+    expect(fastestDwellMs(changes)).toBeGreaterThanOrEqual(1000 / (12 * 1.6) - 17);
+  });
+
+  it("absorbs a server clock correction without skipping", () => {
+    const changes = simulateDraw({
+      durationMs: 10_000,
+      stopIndex: 2,
+      offsetChanges: [{ at: 3_000, offset: 400 }, { at: 6_000, offset: -250 }],
+    });
+    expectWalk(changes, 8);
+    expect(changes.at(-1)!.index).toBe(2);
+    expect(fastestDwellMs(changes)).toBeGreaterThanOrEqual(1000 / 12 - 17);
+  });
+
+  it("never skips at 25 fps and lands on the winner", () => {
+    const changes = simulateDraw({ durationMs: 10_000, stopIndex: 5, frameMs: 40 });
+    expectWalk(changes, 8);
+    expect(changes.at(-1)!.index).toBe(5);
+  });
+
+  it("works for other wheel sizes", () => {
+    for (const optionCount of [4, 6, 7]) {
+      const changes = simulateDraw({ durationMs: 10_000, stopIndex: 2, optionCount });
+      expectWalk(changes, optionCount);
+      expect(changes.at(-1)!.index).toBe(2);
+    }
+  });
+
+  it("joins mid-draw at the shared position and walks on from there", () => {
+    vi.setSystemTime(startedMs + 5_000);
+    const plan = greedyDrawPlan({
+      optionCount: 8,
+      durationMs: 10_000,
+      drawingMs: 5_000,
+      stopIndex: 1,
+      drawingStartedAt: STARTED,
+      resultRevealAt: revealAt(10_000),
+      localStartMs: startedMs + 5_000,
+    })!;
+    const first = advanceGreedyDrawMotion(null, plan, 0);
+    expect(greedyDrawMotionStep(first, plan)).toBe(plan.targetStep);
   });
 });

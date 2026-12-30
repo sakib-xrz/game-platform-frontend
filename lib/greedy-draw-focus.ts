@@ -11,8 +11,27 @@ const SETTLE_MS = 180;
 const LATE_JOIN_MS = 1_500;
 /** Ease-out power: higher = faster start, longer slow crawl at the end. */
 const EASE_POWER = 2.0;
-/** Roughly one lap of the wheel per this many ms of draw time. */
-const MS_PER_LAP = 900;
+/**
+ * Top highlight speed in cards per second. Every card stays lit for at least
+ * 1000 / 12 ≈ 83 ms, long enough to be seen; faster than this the eye loses
+ * cards and the walk looks like it jumps.
+ */
+const MAX_CARDS_PER_SEC = 12;
+/** Share of the top-speed distance a draw covers (cruise, then even braking). */
+const DISTANCE_FILL = 0.62;
+/** The highlight speeds up from rest over this long instead of starting flat out. */
+const RAMP_UP_MS = 450;
+/** Speed at the very first frame, as a share of the top speed. */
+const RAMP_UP_FLOOR = 0.3;
+/**
+ * Speed (cards per second) the braking ends at, so the last cards before the
+ * winner still tick over (~0.4 s each) instead of stalling.
+ */
+const LANDING_CARDS_PER_SEC = 2.4;
+/** Allowed overspeed when a late plan change (winner, clock) must be absorbed. */
+const CATCH_UP_SPEED_FACTOR = 1.6;
+/** Longest frame gap taken into account (background tab, GC pause). */
+const MAX_FRAME_MS = 100;
 
 export type GreedyDrawPlan = {
   /** Options actually on the wheel (capped at 8). */
@@ -23,6 +42,10 @@ export type GreedyDrawPlan = {
   targetStep: number;
   /** Index shown once the trajectory reaches `totalSteps`. */
   finalIndex: number;
+  /** Furthest step the highlight may reach now (totalSteps once the winner is known). */
+  goalStep: number;
+  /** Server-clock ms left until the highlight must rest on the goal. */
+  remainingMs: number;
 };
 
 type DrawTimingArgs = {
@@ -113,7 +136,9 @@ export function greedyDrawPlan({
   const lapBasis = Number.isFinite(startedMs) && Number.isFinite(revealMs) && revealMs > startedMs
     ? revealMs - startedMs
     : Math.max(DRAW_TICK_MS, durationMs);
-  const laps = Math.max(2, Math.floor(lapBasis / MS_PER_LAP));
+  const reachableCards =
+    (DISTANCE_FILL * MAX_CARDS_PER_SEC * Math.max(0, lapBasis - SETTLE_MS)) / 1000;
+  const laps = Math.max(2, Math.floor(reachableCards / count) - 1);
 
   let totalSteps: number;
   let finalIndex: number;
@@ -142,7 +167,81 @@ export function greedyDrawPlan({
     );
   }
 
-  return { count, totalSteps, targetStep, finalIndex };
+  const goalStep = finalIndex >= 0 ? totalSteps : Math.max(0, totalSteps - 1);
+  const remainingMs = Math.max(0, totalDuration - elapsedMs - SETTLE_MS);
+
+  return { count, totalSteps, targetStep, finalIndex, goalStep, remainingMs };
+}
+
+export type GreedyDrawMotion = {
+  /** Fractional position along the trajectory; the card shown is floor(pos). */
+  pos: number;
+  /** Local time of the last frame. */
+  atMs: number;
+  /** Local time of the first frame of this draw. */
+  startedAtMs: number;
+};
+
+/**
+ * One animation frame of the highlight. Speed, not a time table, drives the
+ * walk: it ramps up from rest, cruises at no more than MAX_CARDS_PER_SEC, then
+ * brakes evenly (speed = 2 * cards left / time left) so it comes to rest on
+ * the goal exactly at the reveal. A plan change mid-draw (winner learned,
+ * server clock corrected) only nudges the speed; it never makes the highlight
+ * sprint or jump. It moves at most one card per frame and never backwards.
+ */
+export function advanceGreedyDrawMotion(
+  previous: GreedyDrawMotion | null,
+  plan: GreedyDrawPlan,
+  nowMs: number,
+): GreedyDrawMotion {
+  if (!previous) {
+    // Opened well into the draw: start where every other client already is.
+    const startPos = plan.targetStep > plan.count * 2 ? plan.targetStep : 0;
+    return { pos: Math.min(startPos, plan.goalStep), atMs: nowMs, startedAtMs: nowMs };
+  }
+
+  const dt = Math.min(MAX_FRAME_MS, Math.max(0, nowMs - previous.atMs));
+  let pos = previous.pos;
+  const left = plan.goalStep - pos;
+
+  if (left <= 0) {
+    pos = plan.goalStep >= pos ? plan.goalStep : pos;
+  } else if (plan.remainingMs <= 0) {
+    // Reveal time: rest on the goal now.
+    pos = plan.goalStep;
+  } else if (plan.targetStep - pos > plan.count * 2) {
+    // Woke from a background tab far behind: rejoin the shared trajectory.
+    pos = Math.min(plan.targetStep, plan.goalStep);
+  } else {
+    const sinceStart = nowMs - previous.startedAtMs;
+    const ramp = Math.min(1, RAMP_UP_FLOOR + (1 - RAMP_UP_FLOOR) * (sinceStart / RAMP_UP_MS));
+    const topSpeed = MAX_CARDS_PER_SEC / 1000; // cards per ms
+    // Even braking from the current speed down to the landing speed, arriving
+    // on the goal at the reveal: distance = (now + end) / 2 * time left.
+    const landingSpeed = LANDING_CARDS_PER_SEC / 1000;
+    const brakingSpeed = Math.max(
+      landingSpeed,
+      (2 * left) / plan.remainingMs - landingSpeed,
+    );
+    // Behind a plan that top speed can no longer cover (winner learned late):
+    // allow a modest overspeed so it still lands, instead of a jump at the end.
+    const behind = left > topSpeed * plan.remainingMs * 0.85;
+    const speed = behind
+      ? Math.min(brakingSpeed, CATCH_UP_SPEED_FACTOR * topSpeed)
+      : Math.min(brakingSpeed, topSpeed * ramp);
+    const move = Math.min(1, speed * dt);
+    pos = Math.min(plan.goalStep, pos + move);
+  }
+
+  return { pos, atMs: nowMs, startedAtMs: previous.startedAtMs };
+}
+
+/** Card step shown for a motion position. */
+export function greedyDrawMotionStep(motion: GreedyDrawMotion, plan: GreedyDrawPlan): number {
+  // Resting within a hair of the goal counts as landed (float rounding).
+  if (plan.goalStep - motion.pos < 1e-6) return plan.goalStep;
+  return Math.floor(motion.pos);
 }
 
 /** Index highlighted at a given trajectory step. */

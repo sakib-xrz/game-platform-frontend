@@ -71,3 +71,14 @@
   min-width: clamp(46px, 13.5vw, 60px);
   padding: 0 4px;
 }
+
+/*
+ * Draw highlight: light the card the instant the walk reaches it and let it
+ * fade only on the way out. With the base 120–150 ms transitions a card lit
+ * for ~83 ms at top speed never fully showed, so the walk looked like it
+ * jumped cards. The fade-out leaves a short trail instead.
+ */
+.option-node-wrap.option-node--drawing-highlight > .option-node,
+.gc-option-wrap.gc-option-wrap--drawing .gc-option {
+  transition: none;
+}

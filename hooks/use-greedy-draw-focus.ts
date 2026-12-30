@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  advanceGreedyDrawStep,
+  advanceGreedyDrawMotion,
+  greedyDrawMotionStep,
   greedyDrawPlan,
   greedyDrawStepIndex,
   resolveGreedyDrawStopIndex,
+  type GreedyDrawMotion,
 } from "@/lib/greedy-draw-focus";
 
 type DrawFocusArgs = {
@@ -23,12 +25,14 @@ type DrawFocusArgs = {
   specialSide?: "left" | "right" | null;
 };
 
-type DrawState = { key: string; step: number; index: number };
+type DrawState = { key: string; index: number };
 
 /**
  * Drives the wheel/card highlight on every animation frame while drawing.
  * The highlight always starts on the first card and moves one card at a time
- * in wheel order (never skipping, never reversing), then holds on the winner
+ * in wheel order (never skipping, never reversing), with a speed-based motion
+ * (ramp up, capped cruise, even braking) that rests on the winner at the
+ * reveal, then holds on the winner
  * until the next round clears the stop index. Timing comes from the round's
  * server timestamps, so any draw duration set in admin is followed as is.
  */
@@ -66,6 +70,9 @@ export function useGreedyDrawFocus({
 
   // Server-clock time this client first saw the current draw.
   const localStartRef = useRef<{ key: string; at: number } | null>(null);
+  // Highlight motion survives effect restarts (winner learned, clock
+  // corrected) so a plan change only adjusts speed, never restarts the walk.
+  const motionRef = useRef<{ key: string; motion: GreedyDrawMotion } | null>(null);
   const [state, setState] = useState<DrawState | null>(null);
 
   useEffect(() => {
@@ -93,15 +100,16 @@ export function useGreedyDrawFocus({
         specialSide,
       });
       if (plan) {
-        setState((prev) => {
-          const prevStep = prev && prev.key === drawKey ? prev.step : -1;
-          const step = advanceGreedyDrawStep(prevStep, plan);
-          const index = greedyDrawStepIndex(step, plan);
-          if (prev && prev.key === drawKey && prev.step === step && prev.index === index) {
-            return prev;
-          }
-          return { key: drawKey, step, index };
-        });
+        const now = performance.now();
+        const previous = motionRef.current?.key === drawKey ? motionRef.current.motion : null;
+        const motion = advanceGreedyDrawMotion(previous, plan, now);
+        motionRef.current = { key: drawKey, motion };
+        const index = greedyDrawStepIndex(greedyDrawMotionStep(motion, plan), plan);
+        setState((prev) => (
+          prev && prev.key === drawKey && prev.index === index
+            ? prev
+            : { key: drawKey, index }
+        ));
       }
       frameId = window.requestAnimationFrame(tick);
     };
