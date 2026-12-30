@@ -1,5 +1,6 @@
 "use client";
 
+import { ChipPaletteProvider } from "@/components/chip-palette-context";
 import clsx from "clsx";
 import Link from "next/link";
 import { ArrowLeft, RefreshCw, Trophy, Users, Volume2, VolumeX, X } from "lucide-react";
@@ -329,6 +330,7 @@ function Lucky77GameScreenView({
     : options.find((option) => option.code === lastBet?.optionCode);
 
   return (
+    <ChipPaletteProvider chips={chips}>
     <main data-game-shell className="mobile-canvas l77-shell">
       <header className="l77-toolbar safe-top">
         <Link
@@ -577,5 +579,6 @@ function Lucky77GameScreenView({
         playSound={playSound}
       />
     </main>
+    </ChipPaletteProvider>
   );
 }

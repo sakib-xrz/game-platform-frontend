@@ -36,12 +36,19 @@ export type DemoGreedyCatalog = {
   chips: DemoChip[];
 };
 
-const CHIPS: DemoChip[] = [10, 50, 100, 500, 1000, 5000].map((amount, index) => ({
-  id: `chip-${amount}`,
-  amount: String(amount),
-  display_order: index + 1,
-  is_enabled: true,
-}));
+/** Chip lists mirror each game's live config (2026-12-30), so demo bots bet tray values. */
+const chips = (amounts: number[]): DemoChip[] =>
+  amounts.map((amount, index) => ({
+    id: `chip-${amount}`,
+    amount: String(amount),
+    display_order: index + 1,
+    is_enabled: true,
+  }));
+
+const GREEDY_CHIPS = chips([1000, 3000, 5000, 10000, 20000, 50000]);
+const CLASSIC_CHIPS = chips([1000, 2000, 5000, 10000, 50000]);
+const LUCKY_77_CHIPS = chips([10, 50, 100, 500, 1000, 5000]);
+const TEEN_PATTI_CHIPS = chips([100, 500, 1000, 5000]);
 
 function option(
   game: string,
@@ -74,14 +81,14 @@ export const DEMO_GREEDY_CATALOGS: Record<DemoGreedyKind, DemoGreedyCatalog> = {
     gameCode: "GREEDY",
     gameName: "Greedy",
     singleOptionPerRound: false,
-    betting_duration_ms: 15_000,
+    betting_duration_ms: 30_000,
     lock_duration_ms: 1_000,
-    drawing_duration_ms: 4_000,
-    result_duration_ms: 3_000,
-    min_bet: "10",
-    max_single_bet: "10000",
-    max_round_bet: "50000",
-    chips: CHIPS,
+    drawing_duration_ms: 10_000,
+    result_duration_ms: 5_000,
+    min_bet: "100",
+    max_single_bet: "50000",
+    max_round_bet: "500000",
+    chips: GREEDY_CHIPS,
     options: [
       option("greedy", "HOT_DOG", "Hot dog", 1, 10, 45, `${GREEDY_ART}/hot-dog.webp`),
       option("greedy", "KEBAB", "Barbecue kebab", 2, 15, 30, `${GREEDY_ART}/kebab.webp`),
@@ -98,14 +105,14 @@ export const DEMO_GREEDY_CATALOGS: Record<DemoGreedyKind, DemoGreedyCatalog> = {
     gameCode: "GREEDY_CLASSIC",
     gameName: "Monkey Wheel",
     singleOptionPerRound: false,
-    betting_duration_ms: 15_000,
+    betting_duration_ms: 30_000,
     lock_duration_ms: 1_000,
-    drawing_duration_ms: 4_000,
-    result_duration_ms: 3_000,
+    drawing_duration_ms: 10_000,
+    result_duration_ms: 5_000,
     min_bet: "10",
-    max_single_bet: "10000",
-    max_round_bet: "50000",
-    chips: CHIPS,
+    max_single_bet: "50000",
+    max_round_bet: "500000",
+    chips: CLASSIC_CHIPS,
     options: [
       option("classic", "HOT_DOG", "Golden Banana", 1, 4, 210, `${CLASSIC_ART}/hot-dog.webp`),
       option("classic", "KEBAB", "Fresh Coconut", 2, 5, 168, `${CLASSIC_ART}/kebab.webp`),
@@ -135,12 +142,12 @@ export const DEMO_GREEDY_CATALOGS: Record<DemoGreedyKind, DemoGreedyCatalog> = {
     ],
     betting_duration_ms: 15_000,
     lock_duration_ms: 1_000,
-    drawing_duration_ms: 4_000,
-    result_duration_ms: 3_000,
+    drawing_duration_ms: 10_000,
+    result_duration_ms: 5_000,
     min_bet: "10",
     max_single_bet: "10000",
     max_round_bet: "50000",
-    chips: CHIPS,
+    chips: LUCKY_77_CHIPS,
     options: [
       option("lucky", "APPLE", "Apple", 1, 2, 4, "/assets/lucky-77/apple.webp"),
       option("lucky", "WATERMELON", "Watermelon", 2, 2, 4, "/assets/lucky-77/watermelon.webp"),
@@ -154,13 +161,13 @@ export const DEMO_TEEN_PATTI = {
   gameName: "Teen Patti",
   betting_duration_ms: 15_000,
   lock_duration_ms: 1_500,
-  drawing_duration_ms: 5_500,
-  result_duration_ms: 7_000,
+  drawing_duration_ms: 10_000,
+  result_duration_ms: 5_000,
   min_bet: "10",
   max_single_bet: "10000",
   max_round_bet: "50000",
   rake_bps: 500,
-  chips: CHIPS,
+  chips: TEEN_PATTI_CHIPS,
   options: [
     { id: "tp-deck-a", code: "DECK_A", name: "Hand 1", image_url: null, display_order: 1 },
     { id: "tp-deck-b", code: "DECK_B", name: "Hand 2", image_url: null, display_order: 2 },

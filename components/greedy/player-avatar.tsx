@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import type { CSSProperties } from "react";
-import { getChipThemeForAmount } from "@/lib/chip-themes";
+import { useChipTheme } from "@/components/chip-palette-context";
 import type { PlayerIdentity } from "@/types/greedy";
 
 export function PlayerAvatar({
@@ -18,7 +18,8 @@ export function PlayerAvatar({
   amount?: string | number | bigint | null;
   fallbackIndex?: number;
 }) {
-  const theme = getChipThemeForAmount(amount, fallbackIndex);
+  const chipTheme = useChipTheme();
+  const theme = chipTheme(amount, fallbackIndex);
 
   return (
     <span

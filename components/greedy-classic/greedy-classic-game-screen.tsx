@@ -1,5 +1,6 @@
 "use client";
 
+import { ChipPaletteProvider } from "@/components/chip-palette-context";
 import clsx from "clsx";
 import Link from "next/link";
 import { CircleHelp, House, RefreshCw, Sparkles, Trophy, Users, Volume2, VolumeX, X } from "lucide-react";
@@ -464,6 +465,7 @@ function GreedyClassicGameScreenView({
     );
 
   return (
+    <ChipPaletteProvider chips={chips}>
     <main data-game-shell className="mobile-canvas gc-shell">
       <header className="gc-toolbar safe-top">
         <nav aria-label="Game controls" className="gc-toolbar__controls">
@@ -873,5 +875,6 @@ function GreedyClassicGameScreenView({
         playSound={playSound}
       />
     </main>
+    </ChipPaletteProvider>
   );
 }

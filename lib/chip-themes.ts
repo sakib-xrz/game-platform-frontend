@@ -45,3 +45,40 @@ export function getChipThemeForAmount(
   const idx = Math.abs(fallbackIndex) % CASINO_CHIP_THEMES.length;
   return CASINO_CHIP_THEMES[idx]!;
 }
+
+/**
+ * Coin colour for a bet, matched to the game's own chip tray: a bet of a
+ * chip's amount gets that chip's colour (tray position in `palette`). A
+ * total that is not a chip (several bets summed) takes the colour of the
+ * largest chip it covers. Without a chip list it falls back to the fixed
+ * amount bands above.
+ */
+export function chipThemeFromList(
+  amount: string | number | bigint | null | undefined,
+  chipAmounts: readonly string[],
+  palette: readonly ChipTheme[] = CASINO_CHIP_THEMES,
+  fallbackIndex = 0,
+): ChipTheme {
+  if (!chipAmounts.length || !palette.length) {
+    return getChipThemeForAmount(amount, fallbackIndex);
+  }
+  let value: bigint;
+  let values: bigint[];
+  try {
+    if (amount === null || amount === undefined || amount === "") throw new Error("no amount");
+    value = BigInt(amount);
+    values = chipAmounts.map((item) => BigInt(item));
+  } catch {
+    return palette[Math.abs(fallbackIndex) % palette.length]!;
+  }
+  let index = values.findIndex((item) => item === value);
+  if (index < 0) {
+    let smallest = 0;
+    for (let i = 0; i < values.length; i += 1) {
+      if (values[i]! <= value && (index < 0 || values[i]! > values[index]!)) index = i;
+      if (values[i]! < values[smallest]!) smallest = i;
+    }
+    if (index < 0) index = smallest;
+  }
+  return palette[index % palette.length]!;
+}

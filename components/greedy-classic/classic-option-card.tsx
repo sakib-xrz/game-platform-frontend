@@ -4,7 +4,7 @@ import clsx from "clsx";
 import type { CSSProperties } from "react";
 import { BettorAvatarScatter } from "@/components/greedy/bettor-avatar-scatter";
 import type { BetLanding } from "@/hooks/use-greedy-game";
-import { getChipThemeForAmount } from "@/lib/chip-themes";
+import { useChipTheme } from "@/components/chip-palette-context";
 import {
   ClassicOptionArtwork,
   getClassicOptionDisplayName,
@@ -45,6 +45,7 @@ export function ClassicOptionCard({
   landings?: BetLanding[];
   onPress: () => void;
 }) {
+  const chipTheme = useChipTheme();
   const hasBet = BigInt(myBet || "0") > 0n;
   const multiplier = multiplierFor(option);
   const displayName = getClassicOptionDisplayName(
@@ -105,7 +106,7 @@ export function ClassicOptionCard({
         ) : null}
 
         {landings.map((landing, index) => {
-          const theme = getChipThemeForAmount(landing.amount, index);
+          const theme = chipTheme(landing.amount, index);
           const isBot = !landing.isMine;
           // Bot bet: flow smoothly from top-left players icon in toolbar (~31.8cqw X, ~ -7.5cqw Y)
           // Player's own bet: flow from bottom chip tray (~50cqw X, ~122cqw Y)

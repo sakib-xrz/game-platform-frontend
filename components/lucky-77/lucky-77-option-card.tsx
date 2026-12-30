@@ -4,7 +4,7 @@ import clsx from "clsx";
 import type { CSSProperties } from "react";
 import { BettorAvatarScatter } from "@/components/greedy/bettor-avatar-scatter";
 import type { BetLanding } from "@/hooks/use-greedy-game";
-import { getChipThemeForAmount } from "@/lib/chip-themes";
+import { useChipTheme } from "@/components/chip-palette-context";
 import { Lucky77Symbol, lucky77DisplayName } from "@/lib/lucky-77-art";
 import { LUCKY77_AVATAR_BOUNDS } from "@/lib/bettor-avatar-layout";
 import { formatCompactAmount, formatMultiplier } from "@/lib/format";
@@ -35,6 +35,7 @@ export function Lucky77OptionCard({
   landings?: BetLanding[];
   onBet: () => void;
 }) {
+  const chipTheme = useChipTheme();
   const name = lucky77DisplayName(option.code, option.name);
   const multiplier =
     option.payout_multiplier ||
@@ -95,7 +96,7 @@ export function Lucky77OptionCard({
             ))}
           </span>
           {landings.map((landing, index) => {
-            const theme = getChipThemeForAmount(landing.amount, index);
+            const theme = chipTheme(landing.amount, index);
             const isBot = !landing.isMine;
             // Target X center of option card relative to container:
             // optionIndex 0: ~18.23cqw, optionIndex 1: 50.0cqw, optionIndex 2: ~81.77cqw

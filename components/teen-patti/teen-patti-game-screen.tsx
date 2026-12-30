@@ -1,5 +1,6 @@
 "use client";
 
+import { ChipPaletteProvider } from "@/components/chip-palette-context";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -24,7 +25,7 @@ import {
   DeckColumn,
   type DeckVisualPhase,
 } from "@/components/teen-patti/deck-column";
-import { TeenPattiChipTray } from "@/components/teen-patti/teen-patti-chip-tray";
+import { TEEN_PATTI_CHIP_THEMES, TeenPattiChipTray } from "@/components/teen-patti/teen-patti-chip-tray";
 import { TeenPattiPhaseRing } from "@/components/teen-patti/teen-patti-phase-ring";
 import { TeenPattiResultModal } from "@/components/teen-patti/teen-patti-result-modal";
 import { TeenPattiLeaderboardModal } from "@/components/teen-patti/teen-patti-leaderboard-modal";
@@ -571,6 +572,7 @@ function TeenPattiGameScreenView({
   );
 
   return (
+    <ChipPaletteProvider chips={chips} palette={TEEN_PATTI_CHIP_THEMES}>
     <main data-game-shell className="mobile-canvas greedy-shell tp-shell">
       {flyChips.map((chip) => (
         <BetFlyLayer key={chip.id} chip={chip} onDone={handleFlyDone} />
@@ -949,5 +951,6 @@ function TeenPattiGameScreenView({
         playSound={playSound}
       />
     </main>
+    </ChipPaletteProvider>
   );
 }

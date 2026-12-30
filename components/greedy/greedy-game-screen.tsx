@@ -1,5 +1,6 @@
 "use client";
 
+import { ChipPaletteProvider } from "@/components/chip-palette-context";
 import clsx from "clsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -574,6 +575,7 @@ function GreedyGameScreenView({
     );
 
   return (
+    <ChipPaletteProvider chips={chips}>
     <main
       data-game-shell
       className="mobile-canvas greedy-shell greedy-game-shell text-[#14243d]"
@@ -909,5 +911,6 @@ function GreedyGameScreenView({
         playSound={playSound}
       />
     </main>
+    </ChipPaletteProvider>
   );
 }

@@ -9,7 +9,7 @@ import type { ChipValue } from "@/types/teen-patti";
  * Casino chip palette rotates by chip index so the tray reads as a stack
  * of denominations instead of a row of identical buttons.
  */
-const CHIP_THEMES = [
+export const TEEN_PATTI_CHIP_THEMES = [
   { rim: "#21bfe3", core: "#a9eeff", ink: "#075375" },
   { rim: "#43a844", core: "#caefad", ink: "#1a581f" },
   { rim: "#3c8de6", core: "#c5e5ff", ink: "#0f2f5e" },
@@ -77,7 +77,7 @@ export const TeenPattiChipTray = forwardRef<HTMLDivElement, {
       {chips.map((chip, index) => {
         const active = chip.amount === selected;
         const chipDisabled = disabled || Boolean(disabledAmounts?.has(chip.amount));
-        const theme = CHIP_THEMES[index % CHIP_THEMES.length];
+        const theme = TEEN_PATTI_CHIP_THEMES[index % TEEN_PATTI_CHIP_THEMES.length];
         return (
           <button
             type="button"
