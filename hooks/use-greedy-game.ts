@@ -158,6 +158,7 @@ export function useGreedyGame(
   const revealedRoundIdRef = useRef<string | null>(null);
   const recoveryInFlightRef = useRef<Promise<void> | null>(null);
   const recoveryQueuedReasonRef = useRef<string | null>(null);
+  const retryDeadlineRef = useRef<(() => void) | null>(null);
   const pendingBetAmountsRef = useRef(new Map<string, PendingBet>());
   const seenEventIdsRef = useRef(new Set<string>());
   const resultCloseTimerRef = useRef<number | null>(null);
@@ -241,6 +242,7 @@ export function useGreedyGame(
 
       while (activeReason && mountedRef.current) {
         recoveryQueuedReasonRef.current = null;
+        const retryDeadline = activeReason === "phase-deadline" ? retryDeadlineRef.current : null;
 
         try {
           const next = await api.getSnapshot();
@@ -303,6 +305,14 @@ export function useGreedyGame(
           }
         } catch (error) {
           if (!mountedRef.current) return;
+          if (
+            retryDeadline &&
+            retryDeadlineRef.current === retryDeadline &&
+            error instanceof ApiError &&
+            (error.status === 0 || error.status === 408 || error.status >= 500)
+          ) {
+            retryDeadline();
+          }
           const message = error instanceof Error ? error.message : "Unable to load the game";
           if (!snapshotRef.current) setFatalError(message);
           if (activeReason === "manual") pushNotice("error", message);
@@ -574,14 +584,38 @@ export function useGreedyGame(
 
     const remainingMs = deadlineMs - (Date.now() + serverOffsetMs);
     const delayMs = Math.max(200, remainingMs + 250);
-    const timer = window.setTimeout(() => {
+    const refresh = () => {
       if (mountedRef.current) {
         void recover("phase-deadline");
       }
-    }, delayMs);
+    };
+    let timer = window.setTimeout(refresh, delayMs);
 
-    return () => window.clearTimeout(timer);
+    // A missed socket event plus a failed snapshot can otherwise leave the
+    // board locked until the 20s fallback. Retry only the read, with jitter.
+    if (
+      (gameCode === "GREEDY" || gameCode === "GREEDY_CLASSIC") &&
+      ["betting_open", "betting_locked", "result_ready", "drawing"].includes(round.status)
+    ) {
+      let retries = 0;
+      retryDeadlineRef.current = () => {
+        if (retries >= 2 || document.hidden || !navigator.onLine) return;
+        const wait = (retries++ === 0 ? 600 : 1500) + Math.random() * 400;
+        timer = window.setTimeout(() => {
+          if (
+            snapshotRef.current?.round === round &&
+            !document.hidden && navigator.onLine && !recoveryInFlightRef.current
+          ) refresh();
+        }, wait);
+      };
+    }
+
+    return () => {
+      window.clearTimeout(timer);
+      retryDeadlineRef.current = null;
+    };
   }, [
+    gameCode,
     recover,
     serverOffsetMs,
     snapshot?.round,
