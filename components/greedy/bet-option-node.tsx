@@ -22,7 +22,7 @@ export function BetOptionNode({
   myBet,
   pendingBet = "0",
   winner,
-  drawingHighlighted,
+  drawIndex,
   disabled,
   busy,
   bettors,
@@ -35,7 +35,7 @@ export function BetOptionNode({
   myBet: string;
   pendingBet?: string;
   winner: boolean;
-  drawingHighlighted?: boolean;
+  drawIndex: number;
   disabled: boolean;
   busy: boolean;
   bettors: PublicBetAggregate[];
@@ -56,11 +56,7 @@ export function BetOptionNode({
         ? `placing bet of ${formatInteger(pendingAmount.toString())} coins`
         : "placing bet"
       : null,
-    winner
-      ? "winning option"
-      : drawingHighlighted
-        ? "currently highlighted during the draw"
-        : null,
+    winner ? "winning option" : null,
     disabled ? "betting unavailable" : null,
     bettors.length
       ? `${bettors.length} ${bettors.length === 1 ? "player has" : "players have"} selected this option`
@@ -71,10 +67,10 @@ export function BetOptionNode({
 
   return (
     <div
+      data-draw-index={drawIndex}
       className={clsx(
         "option-node-wrap",
         winner && "option-node--winner",
-        drawingHighlighted && "option-node--drawing-highlight",
         hasBet && "option-node--has-bet",
         isPending && "option-node--busy",
         landings.length > 0 && "option-node--flying-landing",
@@ -90,17 +86,15 @@ export function BetOptionNode({
           zIndex:
             landings.length > 0
               ? 45
-              : drawingHighlighted
-                ? 38
-                : winner
-                  ? // Several winners (special rounds): a lower node sits above
-                    // the one up-right of it, so every "Win" badge stays visible.
-                    40 + Math.min(4, Math.floor(top / 15))
-                  : isPending
-                    ? 27
-                    : hasBet
-                      ? 25
-                      : 20,
+              : winner
+                ? // Several winners (special rounds): a lower node sits above
+                  // the one up-right of it, so every "Win" badge stays visible.
+                  40 + Math.min(4, Math.floor(top / 15))
+                : isPending
+                  ? 27
+                  : hasBet
+                    ? 25
+                    : 20,
         } as CSSProperties
       }
     >

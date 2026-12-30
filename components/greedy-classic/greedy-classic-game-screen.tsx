@@ -14,7 +14,7 @@ import { ClassicRecentResults } from "@/components/greedy-classic/classic-recent
 import { ClassicResultModal } from "@/components/greedy-classic/classic-result-modal";
 import { ClassicLeaderboardModal } from "@/components/greedy-classic/classic-leaderboard-modal";
 import { ClassicTutorialGuide } from "@/components/greedy-classic/classic-tutorial-guide";
-import { useCountdown, useCountdownActive } from "@/hooks/use-countdown";
+import { useCountdownActive } from "@/hooks/use-countdown";
 import { useGameSound } from "@/hooks/use-game-sound";
 import { useDemoGreedyGame } from "@/hooks/use-demo-greedy-game";
 import { DemoSpecialControls } from "@/components/greedy/demo-special-controls";
@@ -101,7 +101,6 @@ function GreedyClassicGameScreenView({
   const holdRetryRef = useRef<HTMLButtonElement>(null);
   const previousStatusRef = useRef<string | null>(null);
   const soundedResultRoundRef = useRef<string | null>(null);
-  const previousDrawingFocusRef = useRef(-1);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -190,10 +189,6 @@ function GreedyClassicGameScreenView({
     : 0n;
   const optimisticSelection = BigInt(roundBetTotal) + pendingBetTotal;
   const isDrawing = snapshot?.round?.status === "drawing";
-  const drawingMs = useCountdown(
-    isDrawing ? snapshot?.round?.result_reveal_at : null,
-    serverOffsetMs,
-  );
   const bettingOpen = useCountdownActive(
     snapshot?.round?.status === "betting_open"
       ? snapshot.round.betting_ends_at
@@ -209,15 +204,15 @@ function GreedyClassicGameScreenView({
     () => winningOptionIds(snapshot?.round?.result),
     [snapshot?.round?.result],
   );
-  const drawingFocusIndex = useGreedyDrawFocus({
+  const drawBoard = useGreedyDrawFocus({
+    roundId: snapshot?.round?.id,
+    playSound,
     specialSide: roundSpecial?.side ?? null,
     isDrawing,
-    optionCount: options.length,
     durationMs:
       snapshot?.round?.drawing_duration_ms ??
       snapshot?.active_config?.drawing_duration_ms ??
       3_000,
-    drawingMs,
     winningOptionIndex: snapshot?.round?.winning_option_index,
     winnerId,
     options,
@@ -236,16 +231,6 @@ function GreedyClassicGameScreenView({
     }
     previousStatusRef.current = status;
   }, [playSound, snapshot?.round?.status]);
-
-  useEffect(() => {
-    if (
-      drawingFocusIndex >= 0 &&
-      previousDrawingFocusRef.current !== drawingFocusIndex
-    ) {
-      playSound("tick");
-    }
-    previousDrawingFocusRef.current = drawingFocusIndex;
-  }, [drawingFocusIndex, playSound]);
 
   useEffect(() => {
     const result = snapshot?.round?.result;
@@ -457,8 +442,6 @@ function GreedyClassicGameScreenView({
   const specialRevealed = Boolean(snapshot.round?.result?.special && !isDrawing);
   const cornerClass = (side: "left" | "right") =>
     clsx(
-      drawingFocusIndex === specialCornerIndex(Math.min(options.length, 8), side) &&
-        "gc-kiosk--highlighted",
       specialRevealed &&
         snapshot.round?.result?.special?.side === side &&
         "gc-kiosk--special-win",
@@ -556,7 +539,12 @@ function GreedyClassicGameScreenView({
         </div>
       ) : null}
 
-      <section className="gc-arena" aria-label="Monkey Wheel betting board">
+      <section
+        ref={drawBoard}
+        data-drawing={isDrawing || undefined}
+        className="gc-arena"
+        aria-label="Monkey Wheel betting board"
+      >
         <span className="gc-arena__rays" aria-hidden="true" />
         <svg
           className="gc-arena__spokes"
@@ -591,7 +579,7 @@ function GreedyClassicGameScreenView({
                 (pendingOptionAmounts.get(option.id) ?? 0n)
               ).toString()}
               winner={winnerIds.has(option.id)}
-              drawingHighlighted={drawingFocusIndex === index}
+              drawIndex={index}
               disabled={!canBet}
               busy={pendingOptionIds.has(option.id)}
               bettors={bettorsByOption.get(option.id) ?? []}
@@ -610,12 +598,20 @@ function GreedyClassicGameScreenView({
           serverOffsetMs={serverOffsetMs}
         />
 
-        <div className={clsx("gc-kiosk gc-kiosk--salad", cornerClass("left"))} aria-hidden="true">
+        <div
+          data-draw-index={specialCornerIndex(Math.min(options.length, 8), "left")}
+          className={clsx("gc-kiosk gc-kiosk--salad", cornerClass("left"))}
+          aria-hidden="true"
+        >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/assets/greedy-classic/salad.webp" alt="" />
           <span>FRUITS</span>
         </div>
-        <div className={clsx("gc-kiosk gc-kiosk--pizza", cornerClass("right"))} aria-hidden="true">
+        <div
+          data-draw-index={specialCornerIndex(Math.min(options.length, 8), "right")}
+          className={clsx("gc-kiosk gc-kiosk--pizza", cornerClass("right"))}
+          aria-hidden="true"
+        >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/assets/greedy-classic/pizza.webp" alt="" />
           <span>JACKPOT</span>

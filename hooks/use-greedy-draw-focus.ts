@@ -1,134 +1,159 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 import {
   advanceGreedyDrawMotion,
-  greedyDrawMotionStep,
+  greedyDrawMotionIndex,
   greedyDrawPlan,
-  greedyDrawStepIndex,
   resolveGreedyDrawStopIndex,
   type GreedyDrawMotion,
 } from "@/lib/greedy-draw-focus";
 
 type DrawFocusArgs = {
+  roundId?: string;
   isDrawing: boolean;
-  optionCount: number;
   durationMs: number;
-  drawingMs: number;
   winningOptionIndex?: number | null;
   winnerId?: string | null;
   options: Array<{ id: string }>;
   drawingStartedAt?: string | null;
   resultRevealAt?: string | null;
   serverOffsetMs?: number;
-  /** Special round: the draw lands on this corner label instead of an option. */
   specialSide?: "left" | "right" | null;
+  playSound: (cue: "tick") => void;
 };
 
-type DrawState = { key: string; index: number };
+function setActive(node: HTMLElement, active: boolean) {
+  node.toggleAttribute("data-draw-active", active);
+  const button = node.querySelector("button");
+  if (active) button?.setAttribute("aria-current", "step");
+  else button?.removeAttribute("aria-current");
+}
 
 /**
- * Drives the wheel/card highlight on every animation frame while drawing.
- * The highlight always starts on the first card and moves one card at a time
- * in wheel order (never skipping, never reversing), with a speed-based motion
- * (ramp up, capped cruise, even braking) that rests on the winner at the
- * reveal, then holds on the winner
- * until the next round clears the stop index. Timing comes from the round's
- * server timestamps, so any draw duration set in admin is followed as is.
+ * React owns the board, bets and results. Only these two transient attributes
+ * belong to the animation. Commit them together before paint without scheduling
+ * a screen render for every tick, or queueing ticks behind snapshot renders.
  */
 export function useGreedyDrawFocus({
+  roundId,
   isDrawing,
-  optionCount,
   durationMs,
-  drawingMs,
   winningOptionIndex,
   winnerId,
   options,
   drawingStartedAt,
   resultRevealAt,
   serverOffsetMs = 0,
-  specialSide = null,
-}: DrawFocusArgs): number {
-  const drawStopIndex = specialSide
+  specialSide,
+  playSound,
+}: DrawFocusArgs) {
+  const board = useRef<HTMLElement>(null);
+  const draw = useRef<{
+    key: string;
+    start: number;
+    motion: GreedyDrawMotion | null;
+    active: HTMLElement | null;
+    index: number;
+  } | null>(null);
+  const optionCount = options.length;
+  const stopIndex = specialSide
     ? null
     : resolveGreedyDrawStopIndex({
         winningOptionIndex,
         winnerId,
         options,
       });
-  const cornerIndex = specialSide
-    ? Math.min(optionCount, 8) + (specialSide === "right" ? 1 : 0)
-    : null;
-  const heldIndex = cornerIndex ?? (drawStopIndex !== null ? drawStopIndex : -1);
+  const key = roundId ?? drawingStartedAt ?? resultRevealAt ?? "";
 
-  const drawKey = `${drawingStartedAt ?? ""}|${resultRevealAt ?? ""}`;
+  // A snapshot correction restarts scheduling, but the current card must
+  // stay lit. Clear it only on phase/round changes or unmount.
+  useLayoutEffect(() => {
+    return () => {
+      if (draw.current?.active) setActive(draw.current.active, false);
+      draw.current = null;
+    };
+  }, [key, isDrawing, optionCount]);
 
-  const drawingMsRef = useRef(drawingMs);
-  useEffect(() => {
-    drawingMsRef.current = drawingMs;
-  }, [drawingMs]);
-
-  // Server-clock time this client first saw the current draw.
-  const localStartRef = useRef<{ key: string; at: number } | null>(null);
-  // Highlight motion survives effect restarts (winner learned, clock
-  // corrected) so a plan change only adjusts speed, never restarts the walk.
-  const motionRef = useRef<{ key: string; motion: GreedyDrawMotion } | null>(null);
-  const [state, setState] = useState<DrawState | null>(null);
-
-  useEffect(() => {
-    if (!isDrawing) return;
-
-    if (localStartRef.current?.key !== drawKey) {
-      localStartRef.current = {
-        key: drawKey,
-        at: Date.now() + serverOffsetMs,
+  useLayoutEffect(() => {
+    if (!isDrawing || !optionCount) return;
+    if (draw.current?.key !== key) {
+      draw.current = {
+        key,
+        start: Date.now() + serverOffsetMs,
+        motion: null,
+        active: null,
+        index: -1,
       };
     }
-    const localStartMs = localStartRef.current.at;
-
-    let frameId = 0;
-    const tick = () => {
-      const plan = greedyDrawPlan({
-        optionCount,
-        durationMs,
-        drawingMs: drawingMsRef.current,
-        stopIndex: drawStopIndex,
-        drawingStartedAt,
-        resultRevealAt,
-        serverOffsetMs,
-        localStartMs,
-        specialSide,
-      });
-      if (plan) {
-        const now = performance.now();
-        const previous = motionRef.current?.key === drawKey ? motionRef.current.motion : null;
-        const motion = advanceGreedyDrawMotion(previous, plan, now);
-        motionRef.current = { key: drawKey, motion };
-        const index = greedyDrawStepIndex(greedyDrawMotionStep(motion, plan), plan);
-        setState((prev) => (
-          prev && prev.key === drawKey && prev.index === index
-            ? prev
-            : { key: drawKey, index }
-        ));
+    const state = draw.current;
+    const plan = greedyDrawPlan({
+      optionCount,
+      durationMs,
+      stopIndex,
+      drawingStartedAt,
+      resultRevealAt,
+      serverOffsetMs,
+      localStartMs: state.start,
+      specialSide,
+      drawingMs: Math.max(0, state.start + durationMs - Date.now() - serverOffsetMs),
+    });
+    if (!plan) return;
+    // Parse server timestamps once per snapshot correction. Measure card
+    // dwell on the monotonic clock, independent of server offset changes.
+    const deadline = Date.now() + plan.revealInMs;
+    let frameId: number;
+    const animate = () => {
+      frameId = window.requestAnimationFrame(animate);
+      const root = board.current;
+      if (!root || document.hidden) return;
+      const { active } = state;
+      if (
+        active?.isConnected &&
+        state.motion?.finalIndex === plan.finalIndex &&
+        plan.finalIndex >= 0 &&
+        state.motion.step === state.motion.goal
+      ) {
+        return;
       }
-      frameId = window.requestAnimationFrame(tick);
+      plan.revealInMs = deadline - Date.now();
+      const motion = advanceGreedyDrawMotion(state.motion, plan, performance.now());
+      const landed = motion.step === motion.goal && plan.finalIndex >= 0;
+      // If a suspension consumes the rest of the draw, let the actual result
+      // replace the running light. Never animate a jump to make up lost time.
+      if (!landed && plan.revealInMs <= 0) {
+        if (active) setActive(active, false);
+        state.active = null;
+        state.index = -1;
+        return;
+      }
+      const index = greedyDrawMotionIndex(motion, plan);
+      const changed = state.index !== index;
+      if (changed || !active?.isConnected) {
+        const node = root.querySelector<HTMLElement>(`[data-draw-index="${index}"]`);
+        if (!node) return;
+        if (active) setActive(active, false);
+        setActive(node, true);
+        state.active = node;
+      }
+      state.index = index;
+      state.motion = motion;
+      if (changed) playSound("tick");
     };
-
-    frameId = window.requestAnimationFrame(tick);
+    if (state.motion) frameId = window.requestAnimationFrame(animate);
+    else animate();
     return () => window.cancelAnimationFrame(frameId);
   }, [
+    key,
     isDrawing,
-    drawKey,
     optionCount,
     durationMs,
-    drawStopIndex,
+    stopIndex,
     drawingStartedAt,
     resultRevealAt,
     serverOffsetMs,
     specialSide,
+    playSound,
   ]);
-
-  if (!isDrawing) return heldIndex;
-  // First frame of a new draw: show nothing rather than last round's winner.
-  return state && state.key === drawKey ? state.index : -1;
+  return board;
 }

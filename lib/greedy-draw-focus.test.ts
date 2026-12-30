@@ -1,12 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   advanceGreedyDrawMotion,
-  advanceGreedyDrawStep,
-  greedyDrawMotionStep,
+  greedyDrawMotionIndex,
   type GreedyDrawMotion,
   greedyDrawFocusIndex,
   greedyDrawPlan,
-  greedyDrawStepIndex,
   resolveGreedyDrawStopIndex,
 } from "@/lib/greedy-draw-focus";
 
@@ -309,27 +307,16 @@ describe("late arrival and frame stepping", () => {
     expect(plan!.targetStep).toBe(0);
   });
 
-  it("follows the server clock when too little of the draw is left to replay", () => {
-    const durationMs = 10_000;
-    const localStartMs = startedMs + 9_200;
-    vi.setSystemTime(localStartMs);
-    const plan = greedyDrawPlan({
-      optionCount: 8,
-      durationMs,
-      drawingMs: 800,
-      stopIndex: 5,
-      drawingStartedAt: STARTED,
-      resultRevealAt: revealAt(durationMs),
-      localStartMs,
-    });
-    expect(plan!.targetStep).toBeGreaterThan(16);
-    expect(advanceGreedyDrawStep(-1, plan!)).toBe(plan!.targetStep);
+  it("starts on the first option even with only 800ms left", () => {
+    const changes = simulateDraw({ durationMs: 10_000, latencyMs: 9_200, stopIndex: 5 });
+    expectWalk(changes, 8);
+    expect(changes.at(-1)?.index).toBe(5);
   });
 
   it("never skips a card even when frames are slow, and lands on the winner", () => {
     const durationMs = 15_000;
     const stopIndex = 3;
-    let step = -1;
+    let motion: GreedyDrawMotion | null = null;
     let previous = -1;
     // 40 ms frames (25 fps) with a 300 ms network delay before the first frame.
     for (let ms = 300; ms <= durationMs + 40; ms += 40) {
@@ -343,8 +330,8 @@ describe("late arrival and frame stepping", () => {
         resultRevealAt: revealAt(durationMs),
         localStartMs: startedMs + 300,
       })!;
-      step = advanceGreedyDrawStep(step, plan);
-      const index = greedyDrawStepIndex(step, plan);
+      motion = advanceGreedyDrawMotion(motion, plan, ms);
+      const index = greedyDrawMotionIndex(motion, plan);
       if (previous >= 0 && index !== previous) {
         expect((index - previous + 8) % 8).toBe(1);
       }
@@ -395,7 +382,7 @@ function simulateDraw({
       localStartMs,
     })!;
     motion = advanceGreedyDrawMotion(motion, plan, ms);
-    const index = greedyDrawStepIndex(greedyDrawMotionStep(motion, plan), plan);
+    const index = greedyDrawMotionIndex(motion, plan);
     if (index !== last) {
       changes.push({ ms, index });
       last = index;
@@ -436,8 +423,8 @@ describe("speed-based draw motion", () => {
         expect(landed.index).toBe(stopIndex);
         expect(landed.ms).toBeGreaterThan(durationMs - 1_200);
         expect(landed.ms).toBeLessThanOrEqual(durationMs);
-        // 83 ms per card at top speed, minus one 60 fps frame of quantisation.
-        expect(fastestDwellMs(changes)).toBeGreaterThanOrEqual(1000 / 12 - 17);
+        // Quantisation must never shorten a card below the speed cap.
+        expect(fastestDwellMs(changes)).toBeGreaterThanOrEqual(1000 / 12);
       }
     }
   });
@@ -461,7 +448,7 @@ describe("speed-based draw motion", () => {
     const changes = simulateDraw({ durationMs: 10_000, stopIndex: 7, stopKnownAtMs: 4_000 });
     expectWalk(changes, 8);
     expect(changes.at(-1)!.index).toBe(7);
-    expect(fastestDwellMs(changes)).toBeGreaterThanOrEqual(1000 / (12 * 1.6) - 17);
+    expect(fastestDwellMs(changes)).toBeGreaterThanOrEqual(1000 / 12);
   });
 
   it("absorbs a server clock correction without skipping", () => {
@@ -472,7 +459,7 @@ describe("speed-based draw motion", () => {
     });
     expectWalk(changes, 8);
     expect(changes.at(-1)!.index).toBe(2);
-    expect(fastestDwellMs(changes)).toBeGreaterThanOrEqual(1000 / 12 - 17);
+    expect(fastestDwellMs(changes)).toBeGreaterThanOrEqual(1000 / 12);
   });
 
   it("never skips at 25 fps and lands on the winner", () => {
@@ -506,7 +493,7 @@ describe("speed-based draw motion", () => {
         drawingStartedAt: STARTED, resultRevealAt: revealAt(durationMs), localStartMs: startedMs + 300,
       })!;
       motion = advanceGreedyDrawMotion(motion, plan, ms);
-      const index = greedyDrawStepIndex(greedyDrawMotionStep(motion, plan), plan);
+      const index = greedyDrawMotionIndex(motion, plan);
       if (shown.at(-1)?.index !== index) shown.push({ ms, index });
     }
     expectWalk(shown, 8);
@@ -521,7 +508,112 @@ describe("speed-based draw motion", () => {
       expectWalk(changes, 8);
       expect(changes.at(-1)!.index).toBe(6);
       expect(changes.at(-1)!.ms).toBeLessThanOrEqual(10_000);
-      expect(fastestDwellMs(changes)).toBeGreaterThanOrEqual(1000 / 12 - 17);
+      expect(fastestDwellMs(changes)).toBeGreaterThanOrEqual(1000 / 12);
     }
+  });
+});
+
+describe("adaptive walk on slow displays", () => {
+  // Frame spacing (ms) from two phone recordings. Replay timestamps only,
+  // independent of device, player, browser, or the recorded result.
+  const phoneA = [
+    25, 114, 130, 90, 96, 106, 30, 36, 129, 14, 53, 131, 17, 116, 16, 119, 14, 18, 19, 20, 12, 19,
+    14, 19, 16, 15, 15, 17, 22, 12, 17, 18, 16, 16, 17, 20, 13, 19, 13, 19, 17, 14, 17, 20, 16, 15,
+    17, 221, 63, 148, 57, 50, 26, 171, 316, 64, 101, 83, 199, 83, 22, 177, 283, 83, 84, 182, 189,
+    146, 98, 115, 203, 85, 106, 75, 35, 15, 21, 13, 22, 13, 13, 254, 61,
+  ];
+  const phoneB = [
+    37, 25, 68, 248, 36, 136, 212, 116, 18, 79, 134, 32, 218, 18, 32, 18, 19, 13, 16, 18, 17, 18,
+    16, 17, 17, 15, 21, 11, 24, 14, 13, 17, 18, 16, 14, 17, 18, 20, 12, 17, 20, 15, 17, 15, 65, 134,
+    134, 15, 150, 83, 105, 115, 122, 61, 40, 122, 301, 36, 81, 234, 116, 98, 34, 49, 136, 98, 100,
+    117, 49, 18, 49, 82, 135, 99, 33, 20, 155, 24, 68, 283, 134, 253, 83, 31, 169, 30, 15, 204,
+  ];
+
+  function replay(gaps: number[], delay: number, winner: number) {
+    const plan = greedyDrawPlan({
+      optionCount: 8,
+      durationMs: 10_000,
+      drawingMs: 10_000 - delay,
+      drawingStartedAt: STARTED,
+      resultRevealAt: revealAt(10_000),
+      localStartMs: startedMs + delay,
+      stopIndex: winner < 8 ? winner : null,
+      specialSide: winner === 8 ? "left" : winner === 9 ? "right" : null,
+    })!;
+    let motion: GreedyDrawMotion | null = null;
+    const shown: number[] = [];
+    let fastest = Infinity;
+    let changedAt = delay;
+    for (let ms = delay, i = 0; ms < 10_000; ms += gaps[i++ % gaps.length]) {
+      plan.revealInMs = 10_000 - ms;
+      motion = advanceGreedyDrawMotion(motion, plan, ms);
+      const index = greedyDrawMotionIndex(motion, plan);
+      if (shown.at(-1) !== index) {
+        if (shown.length) fastest = Math.min(fastest, ms - changedAt);
+        shown.push(index);
+        changedAt = ms;
+      }
+    }
+    expect(shown.at(-1), JSON.stringify({ delay, winner, gaps })).toBe(winner);
+    expect(motion!.step).toBe(motion!.goal);
+    expect(fastest).toBeGreaterThanOrEqual(1000 / 12);
+    expect(shown).toEqual(
+      shown.map((_, i) => (i === shown.length - 1 && winner >= 8 ? winner : i % 8)),
+    );
+    if (winner >= 8) expect(shown.at(-2)).toBe(7);
+    return shown.length;
+  }
+
+  it("finishes in order on every option and both corners, even after a late join", () => {
+    const patterns = [
+      [1000 / 60],
+      [33],
+      [40],
+      [50],
+      [66],
+      [80],
+      [90],
+      [100],
+      [125],
+      [150],
+      [180],
+      [195],
+      [200],
+      [250],
+      [300],
+      [80, 80, 80, 260, 260],
+      [100, 100, 100, 100, 100, 100, 300, 300, 300, 300],
+      phoneA,
+      phoneB,
+    ];
+    for (const gaps of patterns) {
+      for (const delay of [0, 500, 1000, 3000, 5000, 7000]) {
+        for (let winner = 0; winner < 10; winner++) replay(gaps, delay, winner);
+      }
+    }
+  });
+
+  it("reduces complete laps instead of skipping individual options", () => {
+    const saved = replay([16], 0, 5) - replay([200], 0, 5);
+    expect(saved).toBeGreaterThan(0);
+    expect(saved % 8).toBe(0);
+  });
+
+  it("never seeks to a distant step after suspension, including past reveal", () => {
+    const plan = greedyDrawPlan({
+      optionCount: 8,
+      durationMs: 10_000,
+      drawingMs: 10_000,
+      stopIndex: 6,
+    })!;
+    let motion = advanceGreedyDrawMotion(null, plan, 0);
+    for (const ms of [16, 6200, 6201, 6202, 9810, 10001]) {
+      plan.revealInMs = 10_000 - ms;
+      const next = advanceGreedyDrawMotion(motion, plan, ms);
+      expect(next.step - motion.step).toBeGreaterThanOrEqual(0);
+      expect(next.step - motion.step).toBeLessThanOrEqual(1);
+      motion = next;
+    }
+    expect(motion.step).toBeLessThan(6);
   });
 });

@@ -72,13 +72,24 @@
   padding: 0 4px;
 }
 
-/*
- * Draw highlight: light the card the instant the walk reaches it and let it
- * fade only on the way out. With the base 120–150 ms transitions a card lit
- * for ~83 ms at top speed never fully showed, so the walk looked like it
- * jumped cards. The fade-out leaves a short trail instead.
- */
-.option-node-wrap.option-node--drawing-highlight > .option-node,
-.gc-option-wrap.gc-option-wrap--drawing .gc-option {
+/* The active card needs to clear the dimmer and the inline bet stack.
+ * Disable transitions in both directions while drawing, including the
+ * expensive pulse on Monk Wheel. Winner effects resume at result time. */
+.option-node-wrap[data-draw-active] {
+  z-index: 38 !important;
+}
+
+.gc-option-wrap[data-draw-active] {
+  z-index: 30 !important;
+}
+
+/* Selected options normally sit above the dial dimmer on Monk Wheel. */
+.gc-arena[data-drawing] .gc-option-wrap:not([data-draw-active]) {
+  z-index: 10 !important;
+}
+
+.greedy-machine[data-drawing] .option-node,
+.gc-arena[data-drawing] .gc-option {
   transition: none;
+  animation: none;
 }

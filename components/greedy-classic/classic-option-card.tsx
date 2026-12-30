@@ -26,7 +26,7 @@ export function ClassicOptionCard({
   top,
   myBet,
   winner,
-  drawingHighlighted = false,
+  drawIndex,
   disabled,
   busy,
   bettors,
@@ -38,7 +38,7 @@ export function ClassicOptionCard({
   top: number;
   myBet: string;
   winner: boolean;
-  drawingHighlighted?: boolean;
+  drawIndex: number;
   disabled: boolean;
   busy: boolean;
   bettors: PublicBetAggregate[];
@@ -56,7 +56,6 @@ export function ClassicOptionCard({
   const details = [
     hasBet ? `your bet is ${formatInteger(myBet)} coins` : null,
     winner ? "winning option" : null,
-    drawingHighlighted ? "currently highlighted during the draw" : null,
     disabled ? "betting unavailable" : null,
     busy ? "bet confirmation in progress" : null,
     bettors.length
@@ -68,11 +67,11 @@ export function ClassicOptionCard({
 
   return (
     <div
+      data-draw-index={drawIndex}
       className={clsx(
         "gc-option-wrap",
         hasBet && "gc-option-wrap--selected",
         winner && "gc-option-wrap--winner",
-        drawingHighlighted && "gc-option-wrap--drawing",
         busy && "gc-option-wrap--busy",
         landings.length > 0 && "gc-option-wrap--flying-landing",
       )}
@@ -83,13 +82,11 @@ export function ClassicOptionCard({
           zIndex:
             landings.length > 0
               ? 65
-              : drawingHighlighted
-                ? 30
-                : winner
-                  ? 29
-                  : hasBet
-                    ? 20
-                    : 10,
+              : winner
+                ? 29
+                : hasBet
+                  ? 20
+                  : 10,
         } as React.CSSProperties
       }
     >

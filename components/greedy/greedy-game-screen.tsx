@@ -15,7 +15,7 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
-import { useCountdown, useCountdownActive } from "@/hooks/use-countdown";
+import { useCountdownActive } from "@/hooks/use-countdown";
 import { useGameSound } from "@/hooks/use-game-sound";
 import { useDemoGreedyGame } from "@/hooks/use-demo-greedy-game";
 import { DemoSpecialControls } from "@/components/greedy/demo-special-controls";
@@ -242,7 +242,6 @@ function GreedyGameScreenView({
   const { soundEnabled, toggleSound, playSound } = useGameSound();
   const previousStatusRef = useRef<string | null>(null);
   const soundedResultRoundRef = useRef<string | null>(null);
-  const previousDrawingFocusRef = useRef(-1);
 
   useEffect(() => {
     if (snapshot || fatalError) hideBoot();
@@ -307,10 +306,6 @@ function GreedyGameScreenView({
       "");
 
   const isDrawing = snapshot?.round?.status === "drawing";
-  const drawingMs = useCountdown(
-    isDrawing ? snapshot?.round?.result_reveal_at : null,
-    serverOffsetMs,
-  );
   const bettingOpen = useCountdownActive(
     snapshot?.round?.status === "betting_open"
       ? snapshot.round.betting_ends_at
@@ -332,15 +327,15 @@ function GreedyGameScreenView({
     () => winningOptionIds(snapshot?.round?.result),
     [snapshot?.round?.result],
   );
-  const drawingFocusIndex = useGreedyDrawFocus({
+  const drawBoard = useGreedyDrawFocus({
+    roundId: snapshot?.round?.id,
+    playSound,
     specialSide: roundSpecial?.side ?? null,
     isDrawing,
-    optionCount: options.length,
     durationMs:
       snapshot?.round?.drawing_duration_ms ??
       snapshot?.active_config?.drawing_duration_ms ??
       3_000,
-    drawingMs,
     winningOptionIndex: snapshot?.round?.winning_option_index,
     winnerId,
     options,
@@ -359,16 +354,6 @@ function GreedyGameScreenView({
     }
     previousStatusRef.current = status;
   }, [playSound, snapshot?.round?.status]);
-
-  useEffect(() => {
-    if (
-      drawingFocusIndex >= 0 &&
-      previousDrawingFocusRef.current !== drawingFocusIndex
-    ) {
-      playSound("tick");
-    }
-    previousDrawingFocusRef.current = drawingFocusIndex;
-  }, [drawingFocusIndex, playSound]);
 
   useEffect(() => {
     const result = snapshot?.round?.result;
@@ -567,8 +552,6 @@ function GreedyGameScreenView({
   );
   const cornerClass = (side: "left" | "right") =>
     clsx(
-      drawingFocusIndex === specialCornerIndex(Math.min(options.length, 8), side) &&
-        "machine-kiosk--highlighted",
       specialRevealed &&
         snapshot.round?.result?.special?.side === side &&
         "machine-kiosk--special-win",
@@ -581,6 +564,8 @@ function GreedyGameScreenView({
       className="mobile-canvas greedy-shell greedy-game-shell text-[#14243d]"
     >
       <section
+        ref={drawBoard}
+        data-drawing={isDrawing || undefined}
         className="greedy-machine game-dot-bg"
         aria-label="Greedy betting board"
       >
@@ -659,11 +644,19 @@ function GreedyGameScreenView({
           aria-hidden="true"
         />
 
-        <div className={clsx("machine-kiosk machine-kiosk--left", cornerClass("left"))} aria-hidden="true">
+        <div
+          data-draw-index={specialCornerIndex(Math.min(options.length, 8), "left")}
+          className={clsx("machine-kiosk machine-kiosk--left", cornerClass("left"))}
+          aria-hidden="true"
+        >
           <span>🥗</span>
           <small>Salad</small>
         </div>
-        <div className={clsx("machine-kiosk machine-kiosk--right", cornerClass("right"))} aria-hidden="true">
+        <div
+          data-draw-index={specialCornerIndex(Math.min(options.length, 8), "right")}
+          className={clsx("machine-kiosk machine-kiosk--right", cornerClass("right"))}
+          aria-hidden="true"
+        >
           <span>🍕</span>
           <small>Pizza</small>
         </div>
@@ -684,7 +677,7 @@ function GreedyGameScreenView({
               myBet={(optionBetTotals.get(option.id) ?? 0n).toString()}
               pendingBet={(pendingOptionAmounts.get(option.id) ?? 0n).toString()}
               winner={winnerIds.has(option.id)}
-              drawingHighlighted={drawingFocusIndex === index}
+              drawIndex={index}
               disabled={!canBet}
               busy={pendingOptionIds.has(option.id)}
               bettors={bettorsByOption.get(option.id) ?? []}

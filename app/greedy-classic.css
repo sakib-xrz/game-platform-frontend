@@ -789,7 +789,7 @@
 }
 
 /* Winner / Drawing highlighted state */
-.gc-option-wrap--drawing .gc-option,
+[data-draw-active] .gc-option,
 .gc-option-wrap--winner .gc-option {
   filter: brightness(1.22) saturate(1.15);
   border-color: #ffffff;
@@ -2579,7 +2579,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .gc-option,
-  .gc-option-wrap--drawing .gc-option,
+  [data-draw-active] .gc-option,
   .gc-option-wrap--winner .gc-option,
   .gc-option-wrap--busy .gc-option__image,
   .gc-dial--betting,
@@ -2598,18 +2598,18 @@
 }
 
 /* ---- Special rounds (FRUITS / JACKPOT): corner label highlight and celebration ---- */
-.gc-kiosk--highlighted,
+.gc-kiosk[data-draw-active],
 .gc-kiosk--special-win {
   z-index: 30;
 }
-.gc-kiosk--highlighted span,
+.gc-kiosk[data-draw-active] span,
 .gc-kiosk--special-win span {
   border-color: #fff6b3;
   background: linear-gradient(180deg, #f6c21b 0%, #b27706 100%);
   color: #2b1600;
   box-shadow: 0 0 calc(3 * var(--gc-u)) #ffd434;
 }
-.gc-kiosk--highlighted img {
+.gc-kiosk[data-draw-active] img {
   transform: scale(1.12);
 }
 .gc-kiosk--special-win img {

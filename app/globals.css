@@ -570,7 +570,7 @@ a:focus-visible {
   cursor: not-allowed;
 }
 
-.option-node-wrap:not(.option-node--winner):not(.option-node--drawing-highlight):not(.option-node--busy) > .option-node:disabled {
+.option-node-wrap:not(.option-node--winner):not([data-draw-active]):not(.option-node--busy) > .option-node:disabled {
   opacity: 0.62;
   filter: saturate(0.58);
 }
@@ -606,7 +606,7 @@ a:focus-visible {
 }
 
 .option-node--winner > .option-node,
-.option-node--drawing-highlight > .option-node {
+[data-draw-active] > .option-node {
   border-color: #8f2630;
   background: linear-gradient(180deg, #ff8388 0%, #f3515a 52%, #cb303d 100%);
   box-shadow:
@@ -617,7 +617,7 @@ a:focus-visible {
 }
 
 .option-node--winner > .option-node::after,
-.option-node--drawing-highlight > .option-node::after {
+[data-draw-active] > .option-node::after {
   display: none;
 }
 
@@ -5354,16 +5354,16 @@ body:has(.game-select-page) {
 }
 
 /* ---- Special rounds (Salad / Pizza): corner label highlight and celebration ---- */
-.machine-kiosk--highlighted,
+.machine-kiosk[data-draw-active],
 .machine-kiosk--special-win {
   z-index: 40;
 }
-.machine-kiosk--highlighted small,
+.machine-kiosk[data-draw-active] small,
 .machine-kiosk--special-win small {
   background: #fff3b0;
   box-shadow: 0 0 0 calc(0.5 * var(--gm-u)) #ffe066, 0 0 calc(4 * var(--gm-u)) #ffd21f;
 }
-.machine-kiosk--highlighted span {
+.machine-kiosk[data-draw-active] span {
   transform: scale(1.15);
 }
 .machine-kiosk--special-win span {
