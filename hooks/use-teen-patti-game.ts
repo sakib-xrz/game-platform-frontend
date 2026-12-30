@@ -5,6 +5,7 @@ import type { Socket } from "socket.io-client";
 import { teenPattiApi, ApiError } from "@/lib/api";
 import { createBetRequestId } from "@/lib/request-id";
 import { getGameSocket } from "@/lib/socket";
+import { mergeRoundPublicState } from "@/lib/teen-patti-public-state";
 import { showToast, type ToastKind } from "@/lib/toast";
 import type {
   BetAcceptedEvent,
@@ -296,10 +297,6 @@ export function useTeenPattiGame() {
             }
             if (reconciled.round) {
               const previousRound = previousSnapshot?.round;
-              const snapshotPublicStateIsOlder = Boolean(
-                previousRound
-                && reconciled.round.round_bet_count < previousRound.round_bet_count,
-              );
               reconciled = {
                 ...reconciled,
                 round: {
@@ -310,13 +307,8 @@ export function useTeenPattiGame() {
                         result: previousSnapshot.round.result,
                       }
                     : {}),
-                  ...(snapshotPublicStateIsOlder && previousRound
-                    ? {
-                        option_pot_totals: previousRound.option_pot_totals,
-                        bettors: previousRound.bettors,
-                        player_count: previousRound.player_count,
-                        round_bet_count: previousRound.round_bet_count,
-                      }
+                  ...(previousRound
+                    ? mergeRoundPublicState(previousRound, reconciled.round)
                     : {}),
                 },
               };
@@ -735,12 +727,10 @@ export function useTeenPattiGame() {
           // tap. Aggregate values are authoritative at that newer watermark.
           return;
         }
-        if (payload.round_bet_count !== currentRound.round_bet_count + 1) {
-          // Applying an event across a gap would leave other bettors and pots
-          // incomplete. A snapshot is the only safe way to cross the gap.
-          void recover("socket-public-bet-gap");
-          return;
-        }
+        // A gap is expected: snapshots omit house-bot bettors, so the round's
+        // public watermark (which counts every bet) is always ahead of it.
+        // Event aggregates are absolute DB totals, not deltas, so applying a
+        // newer one across a gap is safe; a snapshot could not close it anyway.
 
         const amount = parseCoinAmount(payload.amount);
         const userTotal = parseCoinAmount(payload.user_total_amount);
@@ -784,12 +774,6 @@ export function useTeenPattiGame() {
         const previousAggregate = existingIndex >= 0
           ? currentBettors[existingIndex]
           : null;
-        const previousUserTotal = previousAggregate
-          ? parseCoinAmount(previousAggregate.total_amount)
-          : 0n;
-        const previousFirstBetAt = previousAggregate
-          ? new Date(previousAggregate.first_bet_at).getTime()
-          : null;
         const previousLastBetAt = previousAggregate
           ? new Date(previousAggregate.last_bet_at).getTime()
           : null;
@@ -797,39 +781,17 @@ export function useTeenPattiGame() {
         const potIndex = currentPotTotals.findIndex(
           (row) => row.option_id === payload.option_id,
         );
-        const previousOptionTotal = potIndex >= 0
-          ? parseCoinAmount(currentPotTotals[potIndex].total_amount)
-          : 0n;
-        const userAlreadyAtTable = currentBettors.some(
-          (bettor) => bettor.round_id === payload.round_id
-            && bettor.user_id === payload.user_id,
-        );
-        const expectedPlayerCount = currentRound.player_count + (userAlreadyAtTable ? 0 : 1);
 
         if (
-          previousUserTotal === null
-          || previousOptionTotal === null
-          || !Number.isSafeInteger(currentRound.player_count)
-          || currentRound.player_count < 0
-          || payload.bet_count !== (previousAggregate?.bet_count ?? 0) + 1
-          || userTotal !== previousUserTotal + amount
-          || optionTotal !== previousOptionTotal + amount
-          || payload.player_count !== expectedPlayerCount
-          || (previousAggregate
-            && (
-              !Number.isSafeInteger(previousAggregate.bet_count)
-              || previousAggregate.bet_count < 1
-              || previousFirstBetAt === null
-              || !Number.isFinite(previousFirstBetAt)
-              || previousLastBetAt === null
-              || !Number.isFinite(previousLastBetAt)
-              || firstBetAt !== previousFirstBetAt
-              || lastBetAt < previousLastBetAt
-            ))
+          previousAggregate
+          && (
+            payload.bet_count <= previousAggregate.bet_count
+            || (previousLastBetAt !== null
+              && Number.isFinite(previousLastBetAt)
+              && lastBetAt < previousLastBetAt)
+          )
         ) {
-          // Never merge an impossible aggregate and then try to repair it:
-          // the poisoned maximum could otherwise survive every recovery.
-          void recover("socket-public-bet-inconsistent");
+          // An older delivery for this bettor; the newer aggregate stays.
           return;
         }
 
