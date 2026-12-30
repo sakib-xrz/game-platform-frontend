@@ -189,7 +189,7 @@ export function advanceGreedyDrawMotion(
   }
 
   if (previous.step === previous.goal && previous.finalIndex === finalIndex && finalIndex >= 0) {
-    return previous;
+    return previous.observedAtMs === null ? { ...previous, observedAtMs: nowMs } : previous;
   }
   const { step, cardSinceMs } = previous;
   const elapsed = nowMs - cardSinceMs;
@@ -218,6 +218,11 @@ export function advanceGreedyDrawMotion(
   if (finalIndex < 0) {
     // Never manufacture a stop while waiting for the server.
     goal = Math.max(goal, step + count);
+  } else if (revealInMs <= 0) {
+    // Finish by the shortest forward path, even after a multi-second stall.
+    // Special labels are reached only by stepping off the last option.
+    const current = step % count;
+    goal = step + (finalIndex >= count ? count - current : (finalIndex - current + count) % count);
   } else {
     // Keep the same destination modulo count, and reserve a final step to
     // leave the wheel for a special label. Never remove a lap already started.
@@ -248,7 +253,10 @@ export function advanceGreedyDrawMotion(
     peakMs,
     observedAtMs,
   };
-  if (left <= 0 || revealInMs <= 0 || elapsed < MIN_DWELL_MS) return next;
+  // At reveal all spare laps have been removed. A delayed display still
+  // owes each remaining card a real frame, even if the result has arrived.
+  if (left <= 0 || elapsed < MIN_DWELL_MS) return next;
+  if (revealInMs <= 0 && finalIndex < 0) return next;
   // Prefer two rendering opportunities per card. Release the extra frame
   // when the last lap needs it, without ever shortening the hard dwell.
   const urgent = revealInMs <= reserve + (left - 1) * Math.max(cadence, MIN_DWELL_MS);
@@ -260,6 +268,17 @@ export function advanceGreedyDrawMotion(
   if (!scarceFrames && nowMs - observedAtMs < MIN_VISIBLE_MS) return next;
   if (!urgent && elapsed < dwellMs(step, left, budget, frameMs)) return next;
   return { ...next, step: step + 1, cardSinceMs: nowMs, observedAtMs: null };
+}
+
+/** The winner must get a paint and a visible hold before the sheet covers it. */
+export function drawLandingVisible(motion: GreedyDrawMotion, nowMs: number): boolean {
+  return (
+    motion.finalIndex >= 0 &&
+    motion.step === motion.goal &&
+    motion.observedAtMs !== null &&
+    nowMs - motion.observedAtMs >= MIN_VISIBLE_MS &&
+    nowMs - motion.cardSinceMs >= 120
+  );
 }
 
 /** A pruned lap still ends at the same option or special corner. */

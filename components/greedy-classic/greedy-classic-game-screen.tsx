@@ -19,7 +19,7 @@ import { useGameSound } from "@/hooks/use-game-sound";
 import { useDemoGreedyGame } from "@/hooks/use-demo-greedy-game";
 import { DemoSpecialControls } from "@/components/greedy/demo-special-controls";
 import { useGreedyClassicGame } from "@/hooks/use-greedy-classic-game";
-import { useGreedyDrawFocus } from "@/hooks/use-greedy-draw-focus";
+import { useGreedyDrawPresentation } from "@/hooks/use-greedy-draw-focus";
 import { specialCornerIndex, specialPresentation, winningOptionIds } from "@/lib/special-round";
 import { formatCompactAmount, formatInteger, formatMultiplier } from "@/lib/format";
 import { ClassicOptionArtwork, getClassicOptionDisplayName } from "@/lib/greedy-classic-art";
@@ -71,7 +71,6 @@ function GreedyClassicGameScreenView({
   homeHref: string;
 }) {
   const {
-    snapshot,
     loading,
     refreshing,
     pendingOptionIds,
@@ -80,8 +79,6 @@ function GreedyClassicGameScreenView({
     connected,
     serverOffsetMs,
     fatalError,
-    resultModalOpen,
-    resultModalDisplayMs,
     betLandings,
     setResultModalOpen,
     roundBetTotal,
@@ -91,6 +88,8 @@ function GreedyClassicGameScreenView({
   } = model;
   const { bootGame, hideBoot } = useGameBoot();
   const { soundEnabled, toggleSound, playSound } = useGameSound();
+  const { drawBoard, options, snapshot, resultModalOpen, resultModalDisplayMs } =
+    useGreedyDrawPresentation(model, playSound);
   const [selectedChip, setSelectedChip] = useState("");
   const [helpOpen, setHelpOpen] = useState(false);
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
@@ -144,13 +143,6 @@ function GreedyClassicGameScreenView({
         .sort((left, right) => left.display_order - right.display_order),
     [snapshot?.active_config?.chip_values, snapshot?.round?.chip_values],
   );
-  const options = useMemo(
-    () =>
-      [...(snapshot?.round?.options ?? snapshot?.active_config?.options ?? [])]
-        .filter((option) => option.is_enabled !== false)
-        .sort((left, right) => left.display_order - right.display_order),
-    [snapshot?.active_config?.options, snapshot?.round?.options],
-  );
 
   const disabledChipAmounts = useMemo(() => {
     const disabled = new Set<string>();
@@ -195,32 +187,10 @@ function GreedyClassicGameScreenView({
       : null,
     serverOffsetMs,
   );
-  const winnerId = snapshot?.round?.result?.winning_option.id ?? null;
-  // Special round (FRUITS/JACKPOT): the whole group wins and the draw lands
-  // on that corner label. JACKPOT's group is only Monkey Crown Gem.
-  const roundSpecial =
-    snapshot?.round?.result?.special ?? snapshot?.round?.special ?? null;
   const winnerIds = useMemo(
     () => winningOptionIds(snapshot?.round?.result),
     [snapshot?.round?.result],
   );
-  const drawBoard = useGreedyDrawFocus({
-    roundId: snapshot?.round?.id,
-    playSound,
-    specialSide: roundSpecial?.side ?? null,
-    isDrawing,
-    durationMs:
-      snapshot?.round?.drawing_duration_ms ??
-      snapshot?.active_config?.drawing_duration_ms ??
-      3_000,
-    winningOptionIndex: snapshot?.round?.winning_option_index,
-    winnerId,
-    options,
-    drawingStartedAt: snapshot?.round?.drawing_started_at,
-    resultRevealAt: snapshot?.round?.result_reveal_at,
-    serverOffsetMs,
-  });
-
   useEffect(() => {
     const status = snapshot?.round?.status ?? null;
     if (

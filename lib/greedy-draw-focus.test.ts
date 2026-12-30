@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   advanceGreedyDrawMotion,
+  drawLandingVisible,
   greedyDrawMotionIndex,
   type GreedyDrawMotion,
   greedyDrawFocusIndex,
@@ -616,4 +617,56 @@ describe("adaptive walk on slow displays", () => {
     }
     expect(motion.step).toBeLessThan(6);
   });
+});
+
+// Replay the same seeded 10,000 frame traces as the slow-device investigation.
+// The server reveals at 10s. The last 800ms of its 5s result window is always
+// reserved for the result sheet, even on clients that missed the deadline.
+it("finishes every interrupted draw without a jump before the result sheet must open", () => {
+  let seed = 123456;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+  for (const probability of [0.02, 0.05, 0.1, 0.2, 0.4]) {
+    for (let trial = 0; trial < 2000; trial++) {
+      const gaps = Array.from({ length: 400 }, () =>
+        random() < probability ? Math.round(100 + random() * 400) : Math.round(16 + random() * 24),
+      );
+      const delay = Math.floor(random() * 7000);
+      const winner = trial % 10;
+      const plan = greedyDrawPlan({
+        optionCount: 8,
+        durationMs: 10000,
+        drawingMs: 10000 - delay,
+        drawingStartedAt: STARTED,
+        resultRevealAt: revealAt(10000),
+        localStartMs: startedMs + delay,
+        stopIndex: winner < 8 ? winner : null,
+        specialSide: winner === 8 ? "left" : winner === 9 ? "right" : null,
+      })!;
+      let motion: GreedyDrawMotion | null = null;
+      let last = -1;
+      let changedAt = 0;
+      let visible = false;
+      for (let ms = delay, i = 0; ms < 14200; ms += gaps[i++ % gaps.length]) {
+        plan.revealInMs = 10000 - ms;
+        motion = advanceGreedyDrawMotion(motion, plan, ms);
+        const index = greedyDrawMotionIndex(motion, plan);
+        if (index !== last) {
+          if (last >= 0 && ms - changedAt < 1000 / 12) throw new Error("Short dwell");
+          if (index !== (last + 1) % 8 && !(last === 7 && index >= 8)) {
+            throw new Error(`Skipped from ${last} to ${index} at ${ms}ms`);
+          }
+          last = index;
+          changedAt = ms;
+        }
+        if (drawLandingVisible(motion, ms)) {
+          visible = last === winner && ms - changedAt >= 120;
+          break;
+        }
+      }
+      if (!visible) throw new Error(`Missed landing at ${probability}, trial ${trial}`);
+    }
+  }
 });

@@ -19,7 +19,7 @@ import { useCountdownActive } from "@/hooks/use-countdown";
 import { useGameSound } from "@/hooks/use-game-sound";
 import { useDemoGreedyGame } from "@/hooks/use-demo-greedy-game";
 import { DemoSpecialControls } from "@/components/greedy/demo-special-controls";
-import { useGreedyDrawFocus } from "@/hooks/use-greedy-draw-focus";
+import { useGreedyDrawPresentation } from "@/hooks/use-greedy-draw-focus";
 import { useGreedyGame } from "@/hooks/use-greedy-game";
 import { formatInteger } from "@/lib/format";
 import {
@@ -217,7 +217,6 @@ function GreedyGameScreenView({
   homeHref: string;
 }) {
   const {
-    snapshot,
     loading,
     refreshing,
     pendingOptionIds,
@@ -229,8 +228,6 @@ function GreedyGameScreenView({
     connected,
     serverOffsetMs,
     fatalError,
-    resultModalOpen,
-    resultModalDisplayMs,
     betLandings,
     setResultModalOpen,
     roundBetTotal,
@@ -240,6 +237,8 @@ function GreedyGameScreenView({
   } = model;
   const { bootGame, hideBoot } = useGameBoot();
   const { soundEnabled, toggleSound, playSound } = useGameSound();
+  const { drawBoard, options, snapshot, resultModalOpen, resultModalDisplayMs } =
+    useGreedyDrawPresentation(model, playSound);
   const previousStatusRef = useRef<string | null>(null);
   const soundedResultRoundRef = useRef<string | null>(null);
 
@@ -261,13 +260,6 @@ function GreedyGameScreenView({
         []
       ).filter((chip) => chip.is_enabled !== false),
     [snapshot?.active_config?.chip_values, snapshot?.round?.chip_values],
-  );
-  const options = useMemo(
-    () =>
-      [...(snapshot?.round?.options ?? snapshot?.active_config?.options ?? [])]
-        .filter((option) => option.is_enabled !== false)
-        .sort((a, b) => a.display_order - b.display_order),
-    [snapshot?.active_config?.options, snapshot?.round?.options],
   );
   const [selectedChip, setSelectedChip] = useState("");
   const [helpOpen, setHelpOpen] = useState(false);
@@ -318,32 +310,10 @@ function GreedyGameScreenView({
         (!snapshot.round.betting_ends_at || !bettingOpen)
       ? "betting_locked"
       : snapshot.round.status;
-  const winnerId = snapshot?.round?.result?.winning_option.id ?? null;
-  // Special round (Salad/Pizza): every option of the group wins and the draw
-  // lands on that corner label instead of an option.
-  const roundSpecial =
-    snapshot?.round?.result?.special ?? snapshot?.round?.special ?? null;
   const winnerIds = useMemo(
     () => winningOptionIds(snapshot?.round?.result),
     [snapshot?.round?.result],
   );
-  const drawBoard = useGreedyDrawFocus({
-    roundId: snapshot?.round?.id,
-    playSound,
-    specialSide: roundSpecial?.side ?? null,
-    isDrawing,
-    durationMs:
-      snapshot?.round?.drawing_duration_ms ??
-      snapshot?.active_config?.drawing_duration_ms ??
-      3_000,
-    winningOptionIndex: snapshot?.round?.winning_option_index,
-    winnerId,
-    options,
-    drawingStartedAt: snapshot?.round?.drawing_started_at,
-    resultRevealAt: snapshot?.round?.result_reveal_at,
-    serverOffsetMs,
-  });
-
   useEffect(() => {
     const status = snapshot?.round?.status ?? null;
     if (
