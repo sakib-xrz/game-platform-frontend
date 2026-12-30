@@ -293,7 +293,7 @@ describe("late arrival and frame stepping", () => {
     expect(landed).toBe(5);
   });
 
-  it("follows the server clock when opened well into the draw", () => {
+  it("replays from the first card even when the draw arrives seconds late", () => {
     const durationMs = 10_000;
     const localStartMs = startedMs + 5_000;
     vi.setSystemTime(localStartMs);
@@ -301,6 +301,22 @@ describe("late arrival and frame stepping", () => {
       optionCount: 8,
       durationMs,
       drawingMs: 5_000,
+      stopIndex: 5,
+      drawingStartedAt: STARTED,
+      resultRevealAt: revealAt(durationMs),
+      localStartMs,
+    });
+    expect(plan!.targetStep).toBe(0);
+  });
+
+  it("follows the server clock when too little of the draw is left to replay", () => {
+    const durationMs = 10_000;
+    const localStartMs = startedMs + 9_200;
+    vi.setSystemTime(localStartMs);
+    const plan = greedyDrawPlan({
+      optionCount: 8,
+      durationMs,
+      drawingMs: 800,
       stopIndex: 5,
       drawingStartedAt: STARTED,
       resultRevealAt: revealAt(durationMs),
@@ -473,18 +489,39 @@ describe("speed-based draw motion", () => {
     }
   });
 
-  it("joins mid-draw at the shared position and walks on from there", () => {
-    vi.setSystemTime(startedMs + 5_000);
-    const plan = greedyDrawPlan({
-      optionCount: 8,
-      durationMs: 10_000,
-      drawingMs: 5_000,
-      stopIndex: 1,
-      drawingStartedAt: STARTED,
-      resultRevealAt: revealAt(10_000),
-      localStartMs: startedMs + 5_000,
-    })!;
-    const first = advanceGreedyDrawMotion(null, plan, 0);
-    expect(greedyDrawMotionStep(first, plan)).toBe(plan.targetStep);
+  it("keeps every card lit at least 60 ms when frames bunch up after a stall", () => {
+    const durationMs = 10_000;
+    let motion: GreedyDrawMotion | null = null;
+    const shown: Array<{ ms: number; index: number }> = [];
+    // Frames: a 400 ms stall every second, followed by 1 ms back-to-back frames.
+    const frames: number[] = [];
+    for (let ms = 300; ms <= durationMs; ) {
+      frames.push(ms);
+      ms += ms % 1000 < 20 ? 400 : (frames.length % 2 ? 1 : 16);
+    }
+    for (const ms of frames) {
+      vi.setSystemTime(startedMs + ms);
+      const plan = greedyDrawPlan({
+        optionCount: 8, durationMs, drawingMs: durationMs - ms, stopIndex: 2,
+        drawingStartedAt: STARTED, resultRevealAt: revealAt(durationMs), localStartMs: startedMs + 300,
+      })!;
+      motion = advanceGreedyDrawMotion(motion, plan, ms);
+      const index = greedyDrawStepIndex(greedyDrawMotionStep(motion, plan), plan);
+      if (shown.at(-1)?.index !== index) shown.push({ ms, index });
+    }
+    expectWalk(shown, 8);
+    for (let i = 1; i < shown.length - 1; i += 1) {
+      expect(shown[i + 1].ms - shown[i].ms).toBeGreaterThanOrEqual(60);
+    }
+  });
+
+  it("starts from the first card and lands on time when the draw event is 1-7 s late", () => {
+    for (const latencyMs of [1_000, 3_000, 5_000, 7_000]) {
+      const changes = simulateDraw({ durationMs: 10_000, stopIndex: 6, latencyMs });
+      expectWalk(changes, 8);
+      expect(changes.at(-1)!.index).toBe(6);
+      expect(changes.at(-1)!.ms).toBeLessThanOrEqual(10_000);
+      expect(fastestDwellMs(changes)).toBeGreaterThanOrEqual(1000 / 12 - 17);
+    }
   });
 });

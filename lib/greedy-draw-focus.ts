@@ -3,12 +3,13 @@ const MAX_WHEEL_OPTIONS = 8;
 /** Final settle window: the highlight rests on the winner for this long. */
 const SETTLE_MS = 180;
 /**
- * A client that first sees the draw within this long after the server started
- * it (socket / snapshot latency) replays the whole trajectory from step 0 over
- * the remaining time, so no card is skipped at the start. A client joining
- * later (page opened mid-draw) follows the shared server clock instead.
+ * A client that first sees the draw late (socket events can arrive seconds
+ * after the server started it) still walks the whole trajectory from the first
+ * card, compressed into the time left, as long as at least this much is left.
+ * Jumping straight to where the server clock says the highlight is would show
+ * as a skip of several cards.
  */
-const LATE_JOIN_MS = 1_500;
+const MIN_REPLAY_MS = 1_200;
 /** Ease-out power: higher = faster start, longer slow crawl at the end. */
 const EASE_POWER = 2.0;
 /**
@@ -30,6 +31,11 @@ const RAMP_UP_FLOOR = 0.3;
 const LANDING_CARDS_PER_SEC = 2.4;
 /** Allowed overspeed when a late plan change (winner, clock) must be absorbed. */
 const CATCH_UP_SPEED_FACTOR = 1.6;
+/**
+ * Every card stays lit at least this long, even when frames bunch up after a
+ * stall (a long frame followed by back-to-back ones).
+ */
+const MIN_CARD_MS = 60;
 /** Longest frame gap taken into account (background tab, GC pause). */
 const MAX_FRAME_MS = 100;
 
@@ -113,8 +119,9 @@ export function greedyDrawPlan({
       typeof localStartMs === "number" &&
       Number.isFinite(localStartMs) &&
       localStartMs > startedMs &&
-      localStartMs - startedMs <= LATE_JOIN_MS &&
-      (!Number.isFinite(revealMs) || revealMs - localStartMs > SETTLE_MS * 2)
+      (Number.isFinite(revealMs)
+        ? revealMs - localStartMs >= MIN_REPLAY_MS
+        : durationMs - (localStartMs - startedMs) >= MIN_REPLAY_MS)
     ) {
       effectiveStart = localStartMs;
     }
@@ -131,14 +138,14 @@ export function greedyDrawPlan({
     elapsedMs = Math.max(0, totalDuration - Math.max(0, drawingMs));
   }
 
-  // Laps use the configured duration (not the shortened local window) so
-  // every client walks the same number of cards.
-  const lapBasis = Number.isFinite(startedMs) && Number.isFinite(revealMs) && revealMs > startedMs
-    ? revealMs - startedMs
+  // Laps fit the window this client actually walks (the whole draw, or what
+  // is left of it when the draw arrived late) at the capped speed.
+  const lapBasis = Number.isFinite(startedMs)
+    ? totalDuration
     : Math.max(DRAW_TICK_MS, durationMs);
   const reachableCards =
     (DISTANCE_FILL * MAX_CARDS_PER_SEC * Math.max(0, lapBasis - SETTLE_MS)) / 1000;
-  const laps = Math.max(2, Math.floor(reachableCards / count) - 1);
+  const laps = Math.max(0, Math.floor(reachableCards / count) - 1);
 
   let totalSteps: number;
   let finalIndex: number;
@@ -180,6 +187,8 @@ export type GreedyDrawMotion = {
   atMs: number;
   /** Local time of the first frame of this draw. */
   startedAtMs: number;
+  /** Local time the card now shown (floor(pos)) was first shown. */
+  cardSinceMs: number;
 };
 
 /**
@@ -198,7 +207,12 @@ export function advanceGreedyDrawMotion(
   if (!previous) {
     // Opened well into the draw: start where every other client already is.
     const startPos = plan.targetStep > plan.count * 2 ? plan.targetStep : 0;
-    return { pos: Math.min(startPos, plan.goalStep), atMs: nowMs, startedAtMs: nowMs };
+    return {
+      pos: Math.min(startPos, plan.goalStep),
+      atMs: nowMs,
+      startedAtMs: nowMs,
+      cardSinceMs: nowMs,
+    };
   }
 
   const dt = Math.min(MAX_FRAME_MS, Math.max(0, nowMs - previous.atMs));
@@ -232,9 +246,18 @@ export function advanceGreedyDrawMotion(
       : Math.min(brakingSpeed, topSpeed * ramp);
     const move = Math.min(1, speed * dt);
     pos = Math.min(plan.goalStep, pos + move);
+    if (
+      Math.floor(pos) > Math.floor(previous.pos) &&
+      nowMs - previous.cardSinceMs < MIN_CARD_MS
+    ) {
+      // Too soon to leave this card: wait at its edge for the next frame.
+      pos = Math.floor(previous.pos) + 0.999;
+    }
   }
 
-  return { pos, atMs: nowMs, startedAtMs: previous.startedAtMs };
+  const cardSinceMs =
+    Math.floor(pos) === Math.floor(previous.pos) ? previous.cardSinceMs : nowMs;
+  return { pos, atMs: nowMs, startedAtMs: previous.startedAtMs, cardSinceMs };
 }
 
 /** Card step shown for a motion position. */
