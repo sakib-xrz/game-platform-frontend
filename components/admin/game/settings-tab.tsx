@@ -69,7 +69,21 @@ export function SettingsTab({ game, activeConfigId }: { game: GameDescriptor; ac
 
   async function save(payload: unknown) {
     if (!editing) return;
-    await game.client.updateConfig(editing.id, payload as never);
+    try {
+      await game.client.updateConfig(editing.id, payload as never);
+    } catch (error) {
+      // Some games' servers only edit drafts. For the live version, make a
+      // copy with these values and publish it (instant for super admins).
+      const status = (error as { status?: number })?.status;
+      if (editing.status !== "published" || status !== 409 || !game.client.cloneConfig) throw error;
+      const draft = await game.client.cloneConfig(editing.id);
+      await game.client.updateConfig(draft.id, payload as never);
+      const published = (await game.client.publish(draft.id)) as { approval_id?: string } | undefined;
+      toast.success(published?.approval_id ? "নতুন ভার্সন বানিয়ে পাবলিশের অনুরোধ পাঠানো হয়েছে" : "নতুন ভার্সন বানিয়ে চালু করা হয়েছে");
+      setEditing(null);
+      await refresh();
+      return;
+    }
     toast.success(editing.status === "published" ? "চালু সেটিং আপডেট হয়েছে" : "ড্রাফট সেভ হয়েছে");
     setEditing(null);
     await refresh();

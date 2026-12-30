@@ -319,7 +319,7 @@ export function TeenPattiConfigEditor({
               type="number"
               min={10001}
               max={30000}
-              step={100}
+              step={1}
               disabled={readOnly}
               {...register("winner_payout_bps", { valueAsNumber: true })}
             />

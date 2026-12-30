@@ -90,6 +90,7 @@ export function Lucky77Wheel({
   const rotationRef = useRef(0);
   const drawFromRef = useRef(0);
   const drawRoundIdRef = useRef<string | null>(null);
+  const drawLocalStartRef = useRef<number | null>(null);
   const idleBaseRef = useRef(0);
   const idleStartedAtRef = useRef(0);
   const sectorRef = useRef(-1);
@@ -136,6 +137,7 @@ export function Lucky77Wheel({
         if (drawRoundIdRef.current !== roundId) {
           drawRoundIdRef.current = roundId;
           drawFromRef.current = rotationRef.current;
+          drawLocalStartRef.current = now + serverOffsetMs;
           sectorRef.current = -1;
         }
 
@@ -148,6 +150,7 @@ export function Lucky77Wheel({
           fromRotation: drawFromRef.current,
           roundId,
           reducedMotion: reduced,
+          localStartMs: drawLocalStartRef.current,
         });
         applyTransform(spin.rotation);
         setHighlight(spin.showWinnerHighlight ? stopIndex : null);

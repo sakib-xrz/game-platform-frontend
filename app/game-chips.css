@@ -1,0 +1,73 @@
+/*
+ * One coin size for every game's chip tray (Greedy, Monk Wheel, Lucky 77,
+ * Teen Patti). Each game keeps its own colours and ring art; only the size,
+ * the label and the selected-state lift are shared. Loaded after the game
+ * stylesheets, and doubled class selectors win over their media queries.
+ */
+:root {
+  /* Scales with the phone width: ~48px on a 414px screen, 38px minimum. */
+  --game-chip-size: clamp(38px, 11.6vw, 50px);
+  --game-chip-face: calc(var(--game-chip-size) * 0.58);
+  --game-chip-font: clamp(9px, 2.6vw, 11px);
+  --game-chip-ring-inset: 2px;
+  --game-chip-gap: clamp(4px, 1.2vw, 8px);
+  --game-chip-lift: -3px;
+  --game-chip-active-scale: 1.08;
+}
+
+.machine-chip.machine-chip,
+.gc-chip.gc-chip,
+.l77-chip.l77-chip,
+.tp-chip.tp-chip {
+  width: var(--game-chip-size);
+  height: var(--game-chip-size);
+  min-width: var(--game-chip-size);
+  flex: 0 0 var(--game-chip-size);
+}
+
+.machine-chip.machine-chip .machine-chip__ring,
+.gc-chip.gc-chip .gc-chip__ring,
+.l77-chip.l77-chip .l77-chip__ring,
+.tp-chip.tp-chip .tp-chip__ring {
+  inset: var(--game-chip-ring-inset);
+}
+
+.machine-chip.machine-chip .machine-chip__face,
+.gc-chip.gc-chip .gc-chip__face,
+.l77-chip.l77-chip .l77-chip__face,
+.tp-chip.tp-chip .tp-chip__face {
+  width: var(--game-chip-face);
+  height: var(--game-chip-face);
+  font-size: var(--game-chip-font);
+  font-weight: 900;
+  line-height: 1;
+}
+
+.machine-chip-strip.machine-chip-strip,
+.gc-chip-tray.gc-chip-tray,
+.l77-chip-row.l77-chip-row,
+.tp-chip-tray.tp-chip-tray {
+  gap: var(--game-chip-gap);
+}
+
+.machine-chip.machine-chip--active,
+.gc-chip.gc-chip--active,
+.l77-chip.l77-chip.is-active,
+.tp-chip.tp-chip--active {
+  transform: translateY(var(--game-chip-lift)) scale(var(--game-chip-active-scale));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .machine-chip.machine-chip--active,
+  .gc-chip.gc-chip--active,
+  .l77-chip.l77-chip.is-active,
+  .tp-chip.tp-chip--active {
+    transform: none;
+  }
+}
+
+/* Lucky 77 keeps its repeat button on the chip row: slimmer so six chips fit. */
+.l77-repeat.l77-repeat {
+  min-width: clamp(46px, 13.5vw, 60px);
+  padding: 0 4px;
+}

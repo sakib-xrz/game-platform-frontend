@@ -36,6 +36,7 @@ export type GameDescriptor = {
     publishApproved: (approvalId: string) => Promise<unknown>;
     createConfig: (payload: never) => Promise<unknown>;
     updateConfig: (id: string, payload: never) => Promise<unknown>;
+    cloneConfig?: (id: string) => Promise<{ id: string }>;
   };
   /** Words for what players pick: অপশন or ডেক. */
   optionWord: string;

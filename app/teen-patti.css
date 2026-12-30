@@ -1938,7 +1938,7 @@
   z-index: 2;
   display: grid;
   min-height: 39px;
-  grid-template-columns: 95px minmax(0, 1fr) 68px;
+  grid-template-columns: minmax(95px, max-content) minmax(0, 1fr) 68px;
   align-items: center;
   gap: 7px;
 }
@@ -3223,7 +3223,7 @@
     font-size: 12px;
   }
   .tp-bet-console__status {
-    grid-template-columns: 88px minmax(0, 1fr) 62px;
+    grid-template-columns: minmax(88px, max-content) minmax(0, 1fr) 62px;
     gap: 4px;
   }
   .tp-repeat {

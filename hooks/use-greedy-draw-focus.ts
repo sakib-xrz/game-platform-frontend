@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  greedyDrawFocusIndex,
+  advanceGreedyDrawStep,
+  greedyDrawPlan,
+  greedyDrawStepIndex,
   resolveGreedyDrawStopIndex,
 } from "@/lib/greedy-draw-focus";
 
@@ -21,10 +23,14 @@ type DrawFocusArgs = {
   specialSide?: "left" | "right" | null;
 };
 
+type DrawState = { key: string; step: number; index: number };
+
 /**
- * Drives the wheel/card highlight on every animation frame while drawing so
- * the ease-out trajectory never skips a card. After the draw, holds on the
- * winner until the next round clears the stop index.
+ * Drives the wheel/card highlight on every animation frame while drawing.
+ * The highlight always starts on the first card and moves one card at a time
+ * in wheel order (never skipping, never reversing), then holds on the winner
+ * until the next round clears the stop index. Timing comes from the round's
+ * server timestamps, so any draw duration set in admin is followed as is.
  */
 export function useGreedyDrawFocus({
   isDrawing,
@@ -51,32 +57,31 @@ export function useGreedyDrawFocus({
     : null;
   const heldIndex = cornerIndex ?? (drawStopIndex !== null ? drawStopIndex : -1);
 
+  const drawKey = `${drawingStartedAt ?? ""}|${resultRevealAt ?? ""}`;
+
   const drawingMsRef = useRef(drawingMs);
   useEffect(() => {
     drawingMsRef.current = drawingMs;
   }, [drawingMs]);
 
-  const [drawingIndex, setDrawingIndex] = useState(() =>
-    greedyDrawFocusIndex({
-      isDrawing: true,
-      optionCount,
-      durationMs,
-      drawingMs,
-      stopIndex: drawStopIndex,
-      drawingStartedAt,
-      resultRevealAt,
-      serverOffsetMs,
-      specialSide,
-    }),
-  );
+  // Server-clock time this client first saw the current draw.
+  const localStartRef = useRef<{ key: string; at: number } | null>(null);
+  const [state, setState] = useState<DrawState | null>(null);
 
   useEffect(() => {
     if (!isDrawing) return;
 
+    if (localStartRef.current?.key !== drawKey) {
+      localStartRef.current = {
+        key: drawKey,
+        at: Date.now() + serverOffsetMs,
+      };
+    }
+    const localStartMs = localStartRef.current.at;
+
     let frameId = 0;
     const tick = () => {
-      const next = greedyDrawFocusIndex({
-        isDrawing: true,
+      const plan = greedyDrawPlan({
         optionCount,
         durationMs,
         drawingMs: drawingMsRef.current,
@@ -84,9 +89,20 @@ export function useGreedyDrawFocus({
         drawingStartedAt,
         resultRevealAt,
         serverOffsetMs,
+        localStartMs,
         specialSide,
       });
-      setDrawingIndex((prev) => (prev === next ? prev : next));
+      if (plan) {
+        setState((prev) => {
+          const prevStep = prev && prev.key === drawKey ? prev.step : -1;
+          const step = advanceGreedyDrawStep(prevStep, plan);
+          const index = greedyDrawStepIndex(step, plan);
+          if (prev && prev.key === drawKey && prev.step === step && prev.index === index) {
+            return prev;
+          }
+          return { key: drawKey, step, index };
+        });
+      }
       frameId = window.requestAnimationFrame(tick);
     };
 
@@ -94,6 +110,7 @@ export function useGreedyDrawFocus({
     return () => window.cancelAnimationFrame(frameId);
   }, [
     isDrawing,
+    drawKey,
     optionCount,
     durationMs,
     drawStopIndex,
@@ -103,5 +120,7 @@ export function useGreedyDrawFocus({
     specialSide,
   ]);
 
-  return isDrawing ? drawingIndex : heldIndex;
+  if (!isDrawing) return heldIndex;
+  // First frame of a new draw: show nothing rather than last round's winner.
+  return state && state.key === drawKey ? state.index : -1;
 }

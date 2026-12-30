@@ -11,6 +11,7 @@ import "./lucky-77-premium.css";
 import "./lucky-77-refinement.css";
 import "./teen-patti.css";
 import "./leaderboard.css";
+import "./game-chips.css";
 
 export const metadata: Metadata = {
   title: "Game Arcade",

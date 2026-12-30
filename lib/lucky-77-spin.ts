@@ -127,7 +127,16 @@ export type Lucky77SpinInput = {
   reducedMotion?: boolean;
   /** Client wall-clock override (tests). Defaults to Date.now(). */
   nowMs?: number;
+  /**
+   * Server-clock time this client first saw the draw. When it trails
+   * `drawingStartedAt` only by network latency, the spin starts from here so
+   * the wheel spins up from rest instead of jumping ahead.
+   */
+  localStartMs?: number | null;
 };
+
+/** Latency window in which a draw is replayed from its start. */
+const LUCKY_77_LATE_JOIN_MS = 1_500;
 
 export type Lucky77SpinOutput = {
   rotation: number;
@@ -155,6 +164,7 @@ export function lucky77SpinRotation({
   roundId,
   reducedMotion = false,
   nowMs,
+  localStartMs,
 }: Lucky77SpinInput): Lucky77SpinOutput {
   const hasStop =
     typeof winningSlotIndex === "number" &&
@@ -195,12 +205,22 @@ export function lucky77SpinRotation({
     };
   }
 
-  const startedMs = drawingStartedAt
+  const serverStartedMs = drawingStartedAt
     ? new Date(drawingStartedAt).getTime()
     : Number.NaN;
   const revealMs = resultRevealAt
     ? new Date(resultRevealAt).getTime()
     : Number.NaN;
+  const startedMs =
+    typeof localStartMs === "number" &&
+    Number.isFinite(localStartMs) &&
+    Number.isFinite(serverStartedMs) &&
+    Number.isFinite(revealMs) &&
+    localStartMs > serverStartedMs &&
+    localStartMs - serverStartedMs <= LUCKY_77_LATE_JOIN_MS &&
+    revealMs - localStartMs > 2_000
+      ? localStartMs
+      : serverStartedMs;
 
   if (!Number.isFinite(startedMs) || !Number.isFinite(revealMs) || revealMs <= startedMs) {
     return {

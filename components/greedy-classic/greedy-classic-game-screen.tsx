@@ -479,6 +479,15 @@ function GreedyClassicGameScreenView({
           </Link>
           <button
             type="button"
+            className="gc-toolbar__button gc-toolbar__button--leaderboard"
+            aria-label="Today's Leaderboard"
+            title="Today's Top 10 Winners"
+            onClick={() => setLeaderboardOpen(true)}
+          >
+            <Trophy aria-hidden="true" />
+          </button>
+          <button
+            type="button"
             className="gc-toolbar__button"
             aria-label={soundEnabled ? "Mute sound" : "Enable sound"}
             title={soundEnabled ? "Mute game sounds" : "Enable game sounds"}
@@ -490,15 +499,6 @@ function GreedyClassicGameScreenView({
             ) : (
               <VolumeX aria-hidden="true" />
             )}
-          </button>
-          <button
-            type="button"
-            className="gc-toolbar__button gc-toolbar__button--leaderboard"
-            aria-label="Today's Leaderboard"
-            title="Today's Top 10 Winners"
-            onClick={() => setLeaderboardOpen(true)}
-          >
-            <Trophy aria-hidden="true" />
           </button>
           <button
             type="button"
