@@ -121,6 +121,8 @@ export function useTeenPattiGame() {
   const resultCloseTimerRef = useRef<number | null>(null);
   const resultOpenTimerRef = useRef<number | null>(null);
   const serverOffsetRef = useRef(0);
+  const earlyPublicBetsRef = useRef<PublicBetPlacedEvent[]>([]);
+  const applyPublicBetRef = useRef<((payload: PublicBetPlacedEvent) => void) | null>(null);
 
   const updateSnapshot = useCallback((
     updater: (current: TeenPattiSnapshot | null) => TeenPattiSnapshot | null,
@@ -220,6 +222,18 @@ export function useTeenPattiGame() {
     [scheduleResultClose],
   );
 
+  const replayEarlyPublicBets = useCallback((roundId: string | null) => {
+    const buffered = earlyPublicBetsRef.current;
+    if (!buffered.length) return;
+    earlyPublicBetsRef.current = [];
+    const apply = applyPublicBetRef.current;
+    if (!roundId || !apply) return;
+    buffered
+      .filter((event) => event.round_id === roundId)
+      .sort((left, right) => left.round_bet_count - right.round_bet_count)
+      .forEach((event) => apply(event));
+  }, []);
+
   const recover = useCallback((reason: string = "manual"): Promise<void> => {
     if (recoveryInFlightRef.current) {
       if (!recoveryQueuedReasonRef.current || reason === "manual") {
@@ -317,6 +331,7 @@ export function useTeenPattiGame() {
 
           snapshotRef.current = reconciled;
           setSnapshot(reconciled);
+          replayEarlyPublicBets(reconciled.round?.id ?? null);
           setFatalError(null);
 
           const recoveredRequestIds = new Set(
@@ -383,7 +398,7 @@ export function useTeenPattiGame() {
     });
     recoveryInFlightRef.current = recoveryTask;
     return recoveryTask;
-  }, [openResultModal, pushNotice, syncPendingBets]);
+  }, [openResultModal, pushNotice, replayEarlyPublicBets, syncPendingBets]);
 
   const placeBet = useCallback(async (
     option: PublicDeck,
@@ -699,17 +714,21 @@ export function useTeenPattiGame() {
       });
     };
 
-    const onPublicBetPlaced = (payload: PublicBetPlacedEvent) => {
-      handleDurableEvent(payload, () => {
+    const applyPublicBet = (payload: PublicBetPlacedEvent) => {
+      {
         const currentSnapshot = snapshotRef.current;
         const currentRound = currentSnapshot?.round;
-        if (!currentSnapshot || !currentRound) {
-          void recover("socket-public-bet-missing-round");
-          return;
-        }
-        if (currentRound.id !== payload.round_id) {
-          // This can be a stale event or evidence that the local round is stale.
-          void recover("socket-public-bet-round-mismatch");
+        if (!currentSnapshot || !currentRound || currentRound.id !== payload.round_id) {
+          // Bots bet in a burst right after a round opens, usually before the
+          // new round's snapshot lands. Keep those events and replay them once
+          // the snapshot for their round arrives; it lists no bot bets itself.
+          const buffer = earlyPublicBetsRef.current;
+          if (buffer.length < 500) buffer.push(payload);
+          void recover(
+            currentRound
+              ? "socket-public-bet-round-mismatch"
+              : "socket-public-bet-missing-round",
+          );
           return;
         }
 
@@ -722,11 +741,10 @@ export function useTeenPattiGame() {
           void recover("socket-public-bet-invalid-watermark");
           return;
         }
-        if (payload.round_bet_count <= currentRound.round_bet_count) {
-          // The snapshot or an earlier socket delivery already includes this
-          // tap. Aggregate values are authoritative at that newer watermark.
-          return;
-        }
+        // The snapshot's watermark counts only real players' bets, so an
+        // event at or below it may still be a bot bet the snapshot omitted.
+        // Totals only grow within a round: merge by keeping the larger value,
+        // and the per-bettor bet_count check below drops true duplicates.
         // A gap is expected: snapshots omit house-bot bettors, so the round's
         // public watermark (which counts every bet) is always ahead of it.
         // Event aggregates are absolute DB totals, not deltas, so applying a
@@ -820,7 +838,14 @@ export function useTeenPattiGame() {
         const optionPotTotals = potIndex >= 0
           ? currentPotTotals.map((row, index) => (
               index === potIndex
-                ? { ...row, total_amount: payload.option_total_amount }
+                ? {
+                    ...row,
+                    total_amount: (
+                      (parseCoinAmount(row.total_amount) ?? 0n) > optionTotal
+                        ? row.total_amount
+                        : payload.option_total_amount
+                    ),
+                  }
                 : row
             ))
           : [
@@ -841,12 +866,17 @@ export function useTeenPattiGame() {
             ...currentRound,
             bettors,
             option_pot_totals: optionPotTotals,
-            player_count: payload.player_count,
-            round_bet_count: payload.round_bet_count,
+            player_count: Math.max(currentRound.player_count, payload.player_count),
+            round_bet_count: Math.max(currentRound.round_bet_count, payload.round_bet_count),
           },
         };
         updateSnapshot(() => updated);
-      });
+      }
+    };
+    applyPublicBetRef.current = applyPublicBet;
+
+    const onPublicBetPlaced = (payload: PublicBetPlacedEvent) => {
+      handleDurableEvent(payload, () => applyPublicBet(payload));
     };
 
     const onWalletUpdate = (payload: WalletBalanceEvent) => {
