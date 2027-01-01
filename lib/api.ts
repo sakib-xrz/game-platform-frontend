@@ -119,6 +119,7 @@ async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 8_00
     const response = await fetch(`${API_BASE_URL}${path}`, {
       ...init,
       credentials: "include",
+      priority: path.endsWith("/bets") || path.endsWith("/snapshot") ? "high" : "auto",
       cache: "no-store",
       headers: {
         Accept: "application/json",

@@ -962,7 +962,11 @@ export function useGreedyGame(
       // The initial state is already disconnected; socket callbacks own later transitions.
     }
 
-    const initialRecoveryFrame = window.requestAnimationFrame(() => void recover("initial"));
+    // Start the initial read without waiting for the next display frame.
+    let disposed = false;
+    queueMicrotask(() => {
+      if (!disposed) void recover("initial");
+    });
 
     const onVisibility = () => {
       if (document.visibilityState === "visible") void recover("visibility");
@@ -978,7 +982,7 @@ export function useGreedyGame(
     return () => {
       mountedRef.current = false;
       recoveryQueuedReasonRef.current = null;
-      window.cancelAnimationFrame(initialRecoveryFrame);
+      disposed = true;
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("online", onOnline);
       window.clearInterval(fallbackTimer);
