@@ -5,9 +5,11 @@ import type { Socket } from "socket.io-client";
 import { teenPattiApi, ApiError } from "@/lib/api";
 import { openTable, resultDisplayMs, snapshotOffset } from "@/lib/round-transition";
 import { useRoundOpeningRecovery } from "./use-round-opening-recovery";
+import { unpackPublicBets } from "@/lib/bet-packet";
+import { betConfirmation } from "@/lib/bet-confirmation";
 import { createBetRequestId } from "@/lib/request-id";
 import { getGameSocket } from "@/lib/socket";
-import { mergeRoundPublicState } from "@/lib/teen-patti-public-state";
+import { applyTableBatch, mergeRoundPublicState } from "@/lib/teen-patti-public-state";
 import { showToast, type ToastKind } from "@/lib/toast";
 import type {
   BetAcceptedEvent,
@@ -30,12 +32,7 @@ export type GameNotice = {
   message: string;
 } | null;
 
-type PendingBet = {
-  amount: bigint;
-  optionId: string;
-  requestId: string;
-  roundId: string;
-};
+type PendingBet = ReturnType<typeof betConfirmation>;
 
 function isUncertainBetError(error: unknown): error is ApiError {
   return error instanceof ApiError
@@ -121,7 +118,7 @@ export function useTeenPattiGame() {
   const highestRound = useRef(0n);
   const serverOffsetRef = useRef(0);
   const earlyPublicBetsRef = useRef<PublicBetPlacedEvent[]>([]);
-  const applyPublicBetRef = useRef<((payload: PublicBetPlacedEvent) => void) | null>(null);
+  const applyPublicBetRef = useRef<((events: PublicBetPlacedEvent[]) => void) | null>(null);
 
   const updateSnapshot = useCallback((
     updater: (current: TeenPattiSnapshot | null) => TeenPattiSnapshot | null,
@@ -172,10 +169,9 @@ export function useTeenPattiGame() {
     earlyPublicBetsRef.current = [];
     const apply = applyPublicBetRef.current;
     if (!roundId || !apply) return;
-    buffered
+    apply(buffered
       .filter((event) => event.round_id === roundId)
-      .sort((left, right) => left.round_bet_count - right.round_bet_count)
-      .forEach((event) => apply(event));
+      .sort((left, right) => left.round_bet_count - right.round_bet_count));
   }, []);
 
   const recover = useCallback((reason: string = "manual"): Promise<void> => {
@@ -424,12 +420,8 @@ export function useTeenPattiGame() {
     }
 
     const clientRequestId = createBetRequestId();
-    pendingBetAmountsRef.current.set(clientRequestId, {
-      amount: betAmount,
-      optionId: currentOption.id,
-      requestId: clientRequestId,
-      roundId: round.id,
-    });
+    const pending = betConfirmation(clientRequestId, round.id, currentOption.id, betAmount);
+    pendingBetAmountsRef.current.set(clientRequestId, pending);
     syncPendingBets();
     onSubmitted?.();
     let keepPendingUntilRoundChanges = false;
@@ -442,7 +434,7 @@ export function useTeenPattiGame() {
       };
       let response;
       try {
-        response = await teenPattiApi.placeBet(betPayload);
+        response = await pending.waitFor(teenPattiApi.placeBet(betPayload));
       } catch (firstError) {
         if (!isUncertainBetError(firstError)) throw firstError;
 
@@ -450,7 +442,7 @@ export function useTeenPattiGame() {
         // Replay the exact same idempotency key so confirmation can never
         // create a second wager.
         pushNotice("info", "Connection interrupted. Confirming your bet…");
-        response = await teenPattiApi.placeBet(betPayload);
+        response = await pending.waitFor(teenPattiApi.placeBet(betPayload));
       }
 
       updateSnapshot((existing) => {
@@ -667,180 +659,38 @@ export function useTeenPattiGame() {
           };
         });
         const pendingBet = pendingBetAmountsRef.current.get(payload.client_request_id);
-        if (
-          pendingBet?.roundId === payload.round_id
-          && pendingBet.requestId === payload.client_request_id
-        ) {
+        if (pendingBet?.confirm(payload)) {
           pendingBetAmountsRef.current.delete(payload.client_request_id);
           syncPendingBets();
         }
       });
     };
 
-    const applyPublicBet = (payload: PublicBetPlacedEvent) => {
-      {
-        const currentSnapshot = snapshotRef.current;
-        const currentRound = currentSnapshot?.round;
-        if (!currentSnapshot || !currentRound || currentRound.id !== payload.round_id) {
-          // Bots bet in a burst right after a round opens, usually before the
-          // new round's snapshot lands. Keep those events and replay them once
-          // the snapshot for their round arrives; it lists no bot bets itself.
-          const buffer = earlyPublicBetsRef.current;
-          if (buffer.length < 500) buffer.push(payload);
-          void recover(
-            currentRound
-              ? "socket-public-bet-round-mismatch"
-              : "socket-public-bet-missing-round",
-          );
-          return;
-        }
-
-        if (
-          !Number.isSafeInteger(currentRound.round_bet_count)
-          || currentRound.round_bet_count < 0
-          || !Number.isSafeInteger(payload.round_bet_count)
-          || payload.round_bet_count < 1
-        ) {
-          void recover("socket-public-bet-invalid-watermark");
-          return;
-        }
-        // The snapshot's watermark counts only real players' bets, so an
-        // event at or below it may still be a bot bet the snapshot omitted.
-        // Totals only grow within a round: merge by keeping the larger value,
-        // and the per-bettor bet_count check below drops true duplicates.
-        // A gap is expected: snapshots omit house-bot bettors, so the round's
-        // public watermark (which counts every bet) is always ahead of it.
-        // Event aggregates are absolute DB totals, not deltas, so applying a
-        // newer one across a gap is safe; a snapshot could not close it anyway.
-
-        const amount = parseCoinAmount(payload.amount);
-        const userTotal = parseCoinAmount(payload.user_total_amount);
-        const optionTotal = parseCoinAmount(payload.option_total_amount);
-        const acceptedAt = new Date(payload.accepted_at).getTime();
-        const firstBetAt = new Date(payload.first_bet_at).getTime();
-        const lastBetAt = new Date(payload.last_bet_at).getTime();
-        const optionExists = currentRound.options.some(
-          (option) => option.id === payload.option_id,
-        );
-        if (
-          !payload.bet_id
-          || !payload.user_id
-          || !optionExists
-          || amount === null
-          || amount === 0n
-          || userTotal === null
-          || userTotal < amount
-          || optionTotal === null
-          || optionTotal < amount
-          || optionTotal < userTotal
-          || !Number.isSafeInteger(payload.bet_count)
-          || payload.bet_count < 1
-          || !Number.isSafeInteger(payload.player_count)
-          || payload.player_count < 1
-          || !Number.isFinite(acceptedAt)
-          || !Number.isFinite(firstBetAt)
-          || !Number.isFinite(lastBetAt)
-          || firstBetAt > lastBetAt
-        ) {
-          void recover("socket-public-bet-invalid");
-          return;
-        }
-
-        const currentBettors = currentRound.bettors ?? [];
-        const existingIndex = currentBettors.findIndex(
-          (bettor) => bettor.round_id === payload.round_id
-            && bettor.option_id === payload.option_id
-            && bettor.user_id === payload.user_id,
-        );
-        const previousAggregate = existingIndex >= 0
-          ? currentBettors[existingIndex]
-          : null;
-        const previousLastBetAt = previousAggregate
-          ? new Date(previousAggregate.last_bet_at).getTime()
-          : null;
-        const currentPotTotals = currentRound.option_pot_totals ?? [];
-        const potIndex = currentPotTotals.findIndex(
-          (row) => row.option_id === payload.option_id,
-        );
-
-        if (
-          previousAggregate
-          && (
-            payload.bet_count <= previousAggregate.bet_count
-            || (previousLastBetAt !== null
-              && Number.isFinite(previousLastBetAt)
-              && lastBetAt < previousLastBetAt)
-          )
-        ) {
-          // An older delivery for this bettor; the newer aggregate stays.
-          return;
-        }
-
-        const identityFallback = previousAggregate
-          ?? (currentSnapshot.player.user_id === payload.user_id
-            ? currentSnapshot.player
-            : null);
-        const eventAggregate: PublicBetAggregate = {
-          round_id: payload.round_id,
-          option_id: payload.option_id,
-          user_id: payload.user_id,
-          // Preserve a profile already learned from a snapshot when an older
-          // event producer still emits nullable identity fields.
-          display_name: payload.display_name ?? identityFallback?.display_name ?? null,
-          avatar_url: payload.avatar_url ?? identityFallback?.avatar_url ?? null,
-          total_amount: payload.user_total_amount,
-          bet_count: payload.bet_count,
-          first_bet_at: payload.first_bet_at,
-          last_bet_at: payload.last_bet_at,
-        };
-        const bettors = existingIndex >= 0
-          ? currentBettors.map((bettor, index) => (
-              index === existingIndex ? eventAggregate : bettor
-            ))
-          : [...currentBettors, eventAggregate];
-        const optionPotTotals = potIndex >= 0
-          ? currentPotTotals.map((row, index) => (
-              index === potIndex
-                ? {
-                    ...row,
-                    total_amount: (
-                      (parseCoinAmount(row.total_amount) ?? 0n) > optionTotal
-                        ? row.total_amount
-                        : payload.option_total_amount
-                    ),
-                  }
-                : row
-            ))
-          : [
-              ...currentPotTotals,
-              { option_id: payload.option_id, total_amount: payload.option_total_amount },
-            ];
-
-        const updated: TeenPattiSnapshot = {
-          ...currentSnapshot,
-          player: currentSnapshot.player.user_id === payload.user_id
-            ? {
-                ...currentSnapshot.player,
-                display_name: payload.display_name ?? currentSnapshot.player.display_name,
-                avatar_url: payload.avatar_url ?? currentSnapshot.player.avatar_url,
-              }
-            : currentSnapshot.player,
-          round: {
-            ...currentRound,
-            bettors,
-            option_pot_totals: optionPotTotals,
-            player_count: Math.max(currentRound.player_count, payload.player_count),
-            round_bet_count: Math.max(currentRound.round_bet_count, payload.round_bet_count),
-          },
-        };
-        updateSnapshot(() => updated);
+    const applyPublicBets = (events: PublicBetPlacedEvent[]) => {
+      const current = snapshotRef.current;
+      const round = current?.round;
+      // A bot burst may arrive before the opening snapshot. Replay the
+      // matching buffer as a single packet, without deduplicating it twice.
+      const matching: PublicBetPlacedEvent[] = [];
+      for (const event of events) {
+        if (round && event.round_id === round.id) matching.push(event);
+        else if (earlyPublicBetsRef.current.length < 500) earlyPublicBetsRef.current.push(event);
       }
+      if (matching.length !== events.length) {
+        void recover(round ? "socket-public-bet-round-mismatch" : "socket-public-bet-missing-round");
+      }
+      if (!matching.length) return;
+      updateSnapshot((snapshot) => applyTableBatch(snapshot, matching, recover));
     };
-    applyPublicBetRef.current = applyPublicBet;
+    applyPublicBetRef.current = applyPublicBets;
 
-    const onPublicBetPlaced = (payload: PublicBetPlacedEvent) => {
-      handleDurableEvent(payload, () => applyPublicBet(payload));
+    const onPublicBetBatch = (packet: unknown) => {
+      const events = unpackPublicBets<PublicBetPlacedEvent>(packet);
+      if (!events.length) return;
+      applyPublicBets(events.filter(event => event && !eventAlreadySeen(event.event_id, seenEventIdsRef.current)));
     };
+
+    const onPublicBetPlaced = (payload: PublicBetPlacedEvent) => onPublicBetBatch([payload]);
 
     const onWalletUpdate = (payload: WalletBalanceEvent) => {
       handleDurableEvent(payload, () => {
@@ -868,7 +718,7 @@ export function useTeenPattiGame() {
     };
 
     try {
-      socket = getGameSocket();
+      socket = getGameSocket("teen-patti");
       socket.on("connect", () => {
         setConnected(true);
         void recover("socket-connect");
@@ -884,6 +734,7 @@ export function useTeenPattiGame() {
       socket.on("teen_patti.round.result", onRoundResult);
       socket.on("teen_patti.bet.accepted", onBetAccepted);
       socket.on("teen_patti.bet.placed", onPublicBetPlaced);
+      socket.on("teen_patti.bet.placed.batch", onPublicBetBatch);
       socket.on("teen_patti.round.settled", onRoundRefresh);
       socket.on("teen_patti.round.closed", onRoundRefresh);
       socket.on("teen_patti.round.cancelled", onRoundRefresh);
@@ -932,6 +783,7 @@ export function useTeenPattiGame() {
         socket.off("teen_patti.round.result", onRoundResult);
         socket.off("teen_patti.bet.accepted", onBetAccepted);
         socket.off("teen_patti.bet.placed", onPublicBetPlaced);
+        socket.off("teen_patti.bet.placed.batch", onPublicBetBatch);
         socket.off("teen_patti.round.settled", onRoundRefresh);
         socket.off("teen_patti.round.closed", onRoundRefresh);
         socket.off("teen_patti.round.cancelled", onRoundRefresh);

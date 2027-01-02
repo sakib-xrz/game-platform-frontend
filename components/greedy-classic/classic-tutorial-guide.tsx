@@ -75,7 +75,7 @@ export function ClassicTutorialGuide({
                 1. Select Coin
               </strong>
               <p className="gc-tutorial-bubble__text">
-                Choose your bet amount from the gold tray below
+                After closing this guide, choose a coin from the tray.
               </p>
             </>
           ) : (
@@ -84,7 +84,7 @@ export function ClassicTutorialGuide({
                 2. Tap to Bet!
               </strong>
               <p className="gc-tutorial-bubble__text">
-                Tap Banana, Coconut or any fruit before time runs out!
+                Tap a fruit to place a bet with your selected coin.
               </p>
             </>
           )}
@@ -95,7 +95,7 @@ export function ClassicTutorialGuide({
       {/* Bottom Dismiss Hint */}
       <div className="gc-tutorial-footer">
         <Hand className="w-4 h-4 inline-block mr-1.5 opacity-80 animate-bounce" />
-        <span>Tap anywhere to place your bet</span>
+        <span>Tap to close this guide, then place your bet</span>
       </div>
     </div>
   );

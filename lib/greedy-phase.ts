@@ -90,6 +90,28 @@ export function fresherAggregate(
   };
 }
 
+// Apply absolute totals from a socket packet once, preserving bettor order.
+// Returning the old array for a stale packet also skips its React update.
+export function mergeBettorBatch(current: PublicBetAggregate[], updates: PublicBetAggregate[]) {
+  const index = new Map<string, number>();
+  current.forEach((row, i) => index.set(`${row.option_id}:${row.user_id}`, i));
+  let next = current;
+  for (const row of updates) {
+    const key = `${row.option_id}:${row.user_id}`;
+    const i = index.get(key);
+    const previous = i === undefined ? undefined : next[i];
+    if (previous && aggregateRecency(row, previous) <= 0) continue;
+    if (next === current) next = current.slice();
+    if (i === undefined) {
+      index.set(key, next.length);
+      next.push(row);
+    } else {
+      next[i] = previous ? fresherAggregate(row, previous) : row;
+    }
+  }
+  return next;
+}
+
 function mergeRoundBettors(
   older: PublicBetAggregate[],
   newer: PublicBetAggregate[],
