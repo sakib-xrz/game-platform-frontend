@@ -13,7 +13,11 @@ function remainingMsFrom(targetIso: string | null | undefined, serverOffsetMs: n
  * Milliseconds left until `targetIso`, re-rendering every 100 ms for on-screen
  * countdowns. The timer stops once it reaches 0 (the value stays 0 after that).
  */
-export function useCountdown(targetIso: string | null | undefined, serverOffsetMs: number): number {
+export function useCountdown(
+  targetIso: string | null | undefined,
+  serverOffsetMs: number,
+  durationMs = Infinity,
+): number {
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -27,7 +31,8 @@ export function useCountdown(targetIso: string | null | undefined, serverOffsetM
     return () => window.clearInterval(timer);
   }, [targetIso, serverOffsetMs]);
 
-  return remainingMsFrom(targetIso, serverOffsetMs);
+  // A slightly slow clock estimate must not show 31 for a 30s window.
+  return Math.min(durationMs, remainingMsFrom(targetIso, serverOffsetMs));
 }
 
 /**

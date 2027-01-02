@@ -65,6 +65,7 @@ export function Lucky77Wheel({
   const bettingMs = useCountdown(
     round?.status === "betting_open" ? round.betting_ends_at : null,
     serverOffsetMs,
+    round?.betting_duration_ms,
   );
   const drawingMs = useCountdown(
     round?.status === "drawing" ? round.result_reveal_at : null,
@@ -99,7 +100,9 @@ export function Lucky77Wheel({
   const highlightRef = useRef<number | null>(null);
   const [highlightIndex, setHighlightIndex] = useState<number | null>(null);
 
-  onSectorCrossRef.current = onSectorCross;
+  useEffect(() => {
+    onSectorCrossRef.current = onSectorCross;
+  }, [onSectorCross]);
 
   const setHighlight = (next: number | null) => {
     if (highlightRef.current === next) return;
@@ -260,7 +263,6 @@ export function Lucky77Wheel({
         <div
           ref={wheelRef}
           className="l77-wheel"
-          style={{ transform: `rotate(${rotationRef.current}deg)` }}
           aria-hidden="true"
           data-slot-degrees={LUCKY_77_SLOT_DEGREES}
         >

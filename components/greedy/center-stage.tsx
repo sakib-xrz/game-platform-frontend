@@ -17,7 +17,7 @@ export function CenterStage({
   effectivePhase?: RoundStatus | null;
   serverOffsetMs: number;
 }) {
-  const bettingMs = useCountdown(round?.betting_ends_at, serverOffsetMs);
+  const bettingMs = useCountdown(round?.betting_ends_at, serverOffsetMs, round?.betting_duration_ms);
   const lockEndsAt = resolveRoundLockEndsAt(round);
   const lockMs = useCountdown(lockEndsAt, serverOffsetMs);
   const drawingMs = useCountdown(round?.result_reveal_at, serverOffsetMs);

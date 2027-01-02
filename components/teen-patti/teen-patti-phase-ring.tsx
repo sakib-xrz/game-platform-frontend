@@ -38,7 +38,7 @@ function parseTime(iso: string | null | undefined): number {
 }
 
 function useServerNow(serverOffsetMs: number, active: boolean): number | null {
-  const [serverNow, setServerNow] = useState<number | null>(null);
+  const [serverNow, setServerNow] = useState<number | null>(() => typeof window === "undefined" ? null : Date.now() + serverOffsetMs);
 
   useEffect(() => {
     const update = () => setServerNow(Date.now() + serverOffsetMs);
@@ -109,7 +109,7 @@ function resolvePhaseWindow(
     || (bettingEnds + lockMs);
   const revealAt = parseTime(round.result_reveal_at)
     || (drawingStarts + drawMs);
-  const resultEnds = revealAt + resultMs;
+  const resultEnds = (parseTime(round.result?.revealed_at) || revealAt) + resultMs;
   const revealed = Boolean(round.result)
     || status === "result_revealed"
     || status === "settling"
@@ -211,7 +211,7 @@ export function TeenPattiPhaseRing({
   const rawSeconds = phase.showSeconds ? secondsFromMs(remainingMs) : 0;
 
   const phaseKey = `${round?.id ?? "none"}:${phase.tone}`;
-  const seconds = rawSeconds;
+  const seconds = Math.min(Math.ceil(phase.durationMs / 1000), rawSeconds);
 
   // The timed window elapsed but the round has not moved on yet (worker catching
   // up): stop showing a hard number and fall back to an indeterminate marker.

@@ -933,10 +933,7 @@ function TeenPattiGameScreenView({
 
       <TeenPattiResultModal
         snapshot={snapshot}
-        open={
-          resultModalOpen &&
-          (!hasResult || winnerReadyResultKey === resultKey)
-        }
+        open={resultModalOpen}
         onClose={() => setResultModalOpen(false)}
       />
       <TeenPattiHistorySheet

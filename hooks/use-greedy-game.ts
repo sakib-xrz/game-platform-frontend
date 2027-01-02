@@ -22,6 +22,8 @@ import {
   reconcileGreedySnapshot,
   resolveRoundLockEndsAt,
 } from "@/lib/greedy-phase";
+import { openWheel, resultDisplayMs, snapshotOffset } from "@/lib/round-transition";
+import { useRoundOpeningRecovery } from "./use-round-opening-recovery";
 import { createBetRequestId } from "@/lib/request-id";
 import { getGameSocket } from "@/lib/socket";
 import { showToast, toast, type ToastKind, type ToastOptions } from "@/lib/toast";
@@ -152,6 +154,7 @@ export function useGreedyGame(
 
   const mountedRef = useRef(false);
   const snapshotRef = useRef<GreedySnapshot | null>(null);
+  const openSequence = useRef(0);
   const highestRoundNumberRef = useRef<bigint | null>(null);
   const closedRoundIdsRef = useRef<Set<string>>(new Set());
   const walletLockReasonRef = useRef<string | null>(null);
@@ -245,13 +248,23 @@ export function useGreedyGame(
         const retryDeadline = activeReason === "phase-deadline" ? retryDeadlineRef.current : null;
 
         try {
+          const sequence = openSequence.current;
+          const requestedAt = Date.now();
           const next = await api.getSnapshot();
+          // A read started before round.opened can still contain the old
+          // winner or the gap between rounds. The open queued a fresh read.
+          if (sequence !== openSequence.current) {
+            activeReason = recoveryQueuedReasonRef.current;
+            continue;
+          }
           const finishedAt = Date.now();
           if (!mountedRef.current) return;
 
           // The API stamps server_time after assembling the snapshot, so the
           // receive time (not the HTTP midpoint) is the matching clock edge.
-          const offset = new Date(next.server_time).getTime() - finishedAt;
+          const offset = snapshotOffset(
+            next.server_time, finishedAt, snapshotRef.current ? serverOffsetRef.current : null, finishedAt - requestedAt,
+          );
           serverOffsetRef.current = offset;
           setServerOffsetMs(offset);
 
@@ -296,7 +309,7 @@ export function useGreedyGame(
               ? new Date(reconciled.round.result.revealed_at).getTime()
               : 0;
             const ageMs = revealAt ? Date.now() + offset - revealAt : 0;
-            const displayMs = reconciled.round.result_duration_ms - Math.max(0, ageMs);
+            const displayMs = resultDisplayMs(reconciled.round.result_duration_ms, ageMs, previousRoundId === reconciled.round.id);
             if (displayMs >= 800) {
               setResultModalDisplayMs(displayMs);
               setResultModalOpen(true);
@@ -342,6 +355,8 @@ export function useGreedyGame(
     walletLockReasonRef.current = snapshotRef.current?.betting_blocked?.reason ?? null;
     void recover("manual");
   }, [recover]);
+
+  useRoundOpeningRecovery(snapshot, serverOffsetMs, recover);
 
   const placeBet = useCallback(async (
     option: PublicOption,
@@ -674,6 +689,20 @@ export function useGreedyGame(
         ) {
           highestRoundNumberRef.current = openedNum;
         }
+        const current = snapshotRef.current;
+        if (current && current.round?.id !== payload.round_id) {
+          const next = openWheel(current, payload, Date.now() + serverOffsetRef.current);
+          setResultModalOpen(false);
+          if (resultCloseTimerRef.current !== null) window.clearTimeout(resultCloseTimerRef.current);
+          if (next) {
+            openSequence.current++;
+            snapshotRef.current = next;
+            setSnapshot(next);
+            setBetLandings([]);
+            pendingBetAmountsRef.current.clear();
+            syncPendingBets();
+          }
+        }
         void recover("socket-opened");
       });
     };
@@ -768,7 +797,7 @@ export function useGreedyGame(
             0,
             Date.now() + serverOffsetRef.current - new Date(payload.revealed_at).getTime(),
           );
-          const displayMs = resultDurationMs - resultAgeMs;
+          const displayMs = resultDisplayMs(resultDurationMs, resultAgeMs, true);
           if (displayMs >= 800) {
             setResultModalDisplayMs(displayMs);
             setResultModalOpen(true);

@@ -16,7 +16,7 @@ export function ClassicCenterDial({
   round: SnapshotRound | null;
   serverOffsetMs: number;
 }) {
-  const bettingMs = useCountdown(round?.betting_ends_at, serverOffsetMs);
+  const bettingMs = useCountdown(round?.betting_ends_at, serverOffsetMs, round?.betting_duration_ms);
   const drawingMs = useCountdown(round?.result_reveal_at, serverOffsetMs);
   const status = round?.status;
   const isBetting = status === "betting_open";

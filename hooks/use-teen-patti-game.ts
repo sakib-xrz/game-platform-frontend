@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Socket } from "socket.io-client";
 import { teenPattiApi, ApiError } from "@/lib/api";
+import { openTable, resultDisplayMs, snapshotOffset } from "@/lib/round-transition";
+import { useRoundOpeningRecovery } from "./use-round-opening-recovery";
 import { createBetRequestId } from "@/lib/request-id";
 import { getGameSocket } from "@/lib/socket";
 import { mergeRoundPublicState } from "@/lib/teen-patti-public-state";
@@ -16,6 +18,7 @@ import type {
   PublicDeck,
   RoundDrawingEvent,
   RoundLockedEvent,
+  RoundOpenedEvent,
   RoundResultEvent,
   TeenPattiSnapshot,
   WalletBalanceEvent,
@@ -33,11 +36,6 @@ type PendingBet = {
   requestId: string;
   roundId: string;
 };
-
-/** Let the staggered flips, winner glow, and payout sweep finish first (~2,200ms). */
-export const TEEN_PATTI_REVEAL_MS = 2_200;
-const TEEN_PATTI_RESULT_LIVE_AGE_MS = 2_500;
-const TEEN_PATTI_RESULT_MIN_VISIBLE_MS = 1_600;
 
 function isUncertainBetError(error: unknown): error is ApiError {
   return error instanceof ApiError
@@ -119,7 +117,8 @@ export function useTeenPattiGame() {
   const pendingBetAmountsRef = useRef(new Map<string, PendingBet>());
   const seenEventIdsRef = useRef(new Set<string>());
   const resultCloseTimerRef = useRef<number | null>(null);
-  const resultOpenTimerRef = useRef<number | null>(null);
+  const openSequence = useRef(0);
+  const highestRound = useRef(0n);
   const serverOffsetRef = useRef(0);
   const earlyPublicBetsRef = useRef<PublicBetPlacedEvent[]>([]);
   const applyPublicBetRef = useRef<((payload: PublicBetPlacedEvent) => void) | null>(null);
@@ -157,70 +156,15 @@ export function useTeenPattiGame() {
     showToast(kind, message);
   }, []);
 
-  const scheduleResultClose = useCallback((durationMs: number) => {
-    if (resultCloseTimerRef.current) window.clearTimeout(resultCloseTimerRef.current);
-    const displayMs = Math.max(800, Math.min(durationMs, 30_000));
+  const openResultModal = useCallback((roundId: string, duration: number, age: number, watched: boolean) => {
+    if (revealedRoundIdRef.current === roundId) return;
+    revealedRoundIdRef.current = roundId;
+    const displayMs = resultDisplayMs(duration, age, watched);
+    if (!displayMs) return;
+    if (resultCloseTimerRef.current !== null) window.clearTimeout(resultCloseTimerRef.current);
+    setResultModalOpen(true);
     resultCloseTimerRef.current = window.setTimeout(() => setResultModalOpen(false), displayMs);
   }, []);
-
-  const openResultModal = useCallback(
-    (
-      roundId: string,
-      options?: {
-        animate?: boolean;
-        resultDurationMs?: number;
-        resultAgeMs?: number;
-        resultRevealedAt?: string | null;
-      },
-    ) => {
-      if (revealedRoundIdRef.current === roundId) return;
-      revealedRoundIdRef.current = roundId;
-      if (resultOpenTimerRef.current !== null) {
-        window.clearTimeout(resultOpenTimerRef.current);
-        resultOpenTimerRef.current = null;
-      }
-
-      const animate = options?.animate !== false;
-      const resultDurationMs = options?.resultDurationMs ?? 5_000;
-      const resultAgeMs = Math.max(0, options?.resultAgeMs ?? 0);
-      const remainingResultMs = resultDurationMs - resultAgeMs;
-
-      // A late recovery should not flash an expired result over a live round.
-      if (remainingResultMs < TEEN_PATTI_RESULT_MIN_VISIBLE_MS) return;
-
-      // A genuinely live result gets the full reveal sequence whenever the
-      // configured result window permits it. Wait for card flips to finish.
-      const flipWaitMs = Math.max(0, TEEN_PATTI_REVEAL_MS - resultAgeMs);
-      const maxPossibleDelay = Math.max(0, remainingResultMs - TEEN_PATTI_RESULT_MIN_VISIBLE_MS);
-      const delay = animate
-        ? Math.min(flipWaitMs, maxPossibleDelay)
-        : 0;
-      const visibleDurationMs = remainingResultMs - delay;
-
-      resultOpenTimerRef.current = window.setTimeout(() => {
-        resultOpenTimerRef.current = null;
-        if (!mountedRef.current) return;
-        const currentRound = snapshotRef.current?.round;
-        const currentResult = currentRound?.result;
-        const expectedRevealedAt = options?.resultRevealedAt;
-        if (
-          currentRound?.id !== roundId
-          || currentResult?.round_id !== roundId
-          || (expectedRevealedAt !== undefined
-            && currentResult.revealed_at !== expectedRevealedAt)
-        ) {
-          if (revealedRoundIdRef.current === roundId) {
-            revealedRoundIdRef.current = null;
-          }
-          return;
-        }
-        const displayMs = visibleDurationMs;
-        setResultModalOpen(true);
-        scheduleResultClose(displayMs);
-      }, delay);
-    },
-    [scheduleResultClose],
-  );
 
   const replayEarlyPublicBets = useCallback((roundId: string | null) => {
     const buffered = earlyPublicBetsRef.current;
@@ -250,7 +194,14 @@ export function useTeenPattiGame() {
         recoveryQueuedReasonRef.current = null;
 
         try {
+          const sequence = openSequence.current;
+          const requestedAt = Date.now();
           const next = await teenPattiApi.getSnapshot();
+          if (sequence !== openSequence.current ||
+              (next.round && BigInt(next.round.round_number) < highestRound.current)) {
+            activeReason = recoveryQueuedReasonRef.current;
+            continue;
+          }
           const finishedAt = Date.now();
           if (!mountedRef.current) return;
           if (
@@ -265,10 +216,13 @@ export function useTeenPattiGame() {
 
           // The API stamps server_time after assembling the snapshot, so the
           // receive time (not the HTTP midpoint) is the matching clock edge.
-          const offset = new Date(next.server_time).getTime() - finishedAt;
+          const offset = snapshotOffset(
+            next.server_time, finishedAt, snapshotRef.current ? serverOffsetRef.current : null, finishedAt - requestedAt,
+          );
           serverOffsetRef.current = offset;
           setServerOffsetMs(offset);
 
+          if (next.round) highestRound.current = BigInt(next.round.round_number);
           const previousSnapshot = snapshotRef.current;
           const previousRoundId = previousSnapshot?.round?.id ?? null;
           const nextRoundId = next.round?.id ?? null;
@@ -358,10 +312,6 @@ export function useTeenPattiGame() {
               window.clearTimeout(resultCloseTimerRef.current);
               resultCloseTimerRef.current = null;
             }
-            if (resultOpenTimerRef.current !== null) {
-              window.clearTimeout(resultOpenTimerRef.current);
-              resultOpenTimerRef.current = null;
-            }
           }
 
           if (reconciled.round?.result && reconciled.round.id !== revealedRoundIdRef.current) {
@@ -369,12 +319,8 @@ export function useTeenPattiGame() {
               ? new Date(reconciled.round.result.revealed_at).getTime()
               : 0;
             const ageMs = revealAt ? Date.now() + offset - revealAt : 0;
-            openResultModal(reconciled.round.id, {
-              animate: ageMs <= TEEN_PATTI_RESULT_LIVE_AGE_MS,
-              resultDurationMs: reconciled.round.result_duration_ms,
-              resultAgeMs: ageMs,
-              resultRevealedAt: reconciled.round.result.revealed_at,
-            });
+            openResultModal(reconciled.round.id, reconciled.round.result_duration_ms, ageMs,
+              previousRoundId === reconciled.round.id);
           }
         } catch (error) {
           if (!mountedRef.current) return;
@@ -399,6 +345,8 @@ export function useTeenPattiGame() {
     recoveryInFlightRef.current = recoveryTask;
     return recoveryTask;
   }, [openResultModal, pushNotice, replayEarlyPublicBets, syncPendingBets]);
+
+  useRoundOpeningRecovery(snapshot, serverOffsetMs, recover);
 
   const placeBet = useCallback(async (
     option: PublicDeck,
@@ -600,6 +548,28 @@ export function useTeenPattiGame() {
       handleDurableEvent(payload, () => void recover("socket-round"));
     };
 
+    const onRoundOpened = (payload: RoundOpenedEvent) => {
+      handleDurableEvent(payload, () => {
+        if (!/^\d+$/.test(payload.round_number) || BigInt(payload.round_number) <= highestRound.current) return;
+        const current = snapshotRef.current;
+        if (current) {
+          const next = openTable(current, payload, Date.now() + serverOffsetRef.current);
+          setResultModalOpen(false);
+          if (resultCloseTimerRef.current !== null) window.clearTimeout(resultCloseTimerRef.current);
+          if (next) {
+            openSequence.current++;
+            highestRound.current = BigInt(payload.round_number);
+            snapshotRef.current = next;
+            setSnapshot(next);
+            pendingBetAmountsRef.current.clear();
+            syncPendingBets();
+            replayEarlyPublicBets(payload.round_id);
+          }
+        }
+        void recover("socket-opened");
+      });
+    };
+
     const onRoundLocked = (payload: RoundLockedEvent) => {
       handleDurableEvent(payload, () => {
         patchRound(payload.round_id, { status: "betting_locked" });
@@ -655,14 +625,7 @@ export function useTeenPattiGame() {
           Date.now() + serverOffsetRef.current - revealedAt,
         );
         updateSnapshot((current) => mergeResultIntoSnapshot(current, payload) ?? current);
-        openResultModal(payload.round_id, {
-          animate: resultAgeMs <= TEEN_PATTI_RESULT_LIVE_AGE_MS,
-          resultDurationMs:
-            snapshotRef.current?.round?.result_duration_ms
-            ?? snapshotRef.current?.active_config?.result_duration_ms,
-          resultAgeMs,
-          resultRevealedAt: payload.revealed_at,
-        });
+        openResultModal(payload.round_id, currentRound.result_duration_ms, resultAgeMs, true);
         void recover("socket-result");
       });
     };
@@ -915,7 +878,7 @@ export function useTeenPattiGame() {
       socket.on("platform.game.paused", onPlatformGameRefresh);
       socket.on("platform.game.resumed", onPlatformGameRefresh);
       socket.on("platform.game.availability_changed", onPlatformGameRefresh);
-      socket.on("teen_patti.round.opened", onRoundRefresh);
+      socket.on("teen_patti.round.opened", onRoundOpened);
       socket.on("teen_patti.round.locked", onRoundLocked);
       socket.on("teen_patti.round.drawing", onRoundDrawing);
       socket.on("teen_patti.round.result", onRoundResult);
@@ -956,7 +919,6 @@ export function useTeenPattiGame() {
       window.removeEventListener("online", onOnline);
       window.clearInterval(fallbackTimer);
       if (resultCloseTimerRef.current) window.clearTimeout(resultCloseTimerRef.current);
-      if (resultOpenTimerRef.current) window.clearTimeout(resultOpenTimerRef.current);
       if (socket) {
         socket.off("connect");
         socket.off("disconnect", onDisconnect);
@@ -964,7 +926,7 @@ export function useTeenPattiGame() {
         socket.off("platform.game.paused", onPlatformGameRefresh);
         socket.off("platform.game.resumed", onPlatformGameRefresh);
         socket.off("platform.game.availability_changed", onPlatformGameRefresh);
-        socket.off("teen_patti.round.opened", onRoundRefresh);
+        socket.off("teen_patti.round.opened", onRoundOpened);
         socket.off("teen_patti.round.locked", onRoundLocked);
         socket.off("teen_patti.round.drawing", onRoundDrawing);
         socket.off("teen_patti.round.result", onRoundResult);
@@ -978,7 +940,7 @@ export function useTeenPattiGame() {
         socket.disconnect();
       }
     };
-  }, [openResultModal, pushNotice, recover, syncPendingBets, updateSnapshot]);
+  }, [openResultModal, pushNotice, recover, replayEarlyPublicBets, syncPendingBets, updateSnapshot]);
 
   const roundBetTotal = useMemo(() => {
     const roundId = snapshot?.round?.id;

@@ -231,7 +231,7 @@ export type RoundOpenedEvent = {
   options: PublicDeck[];
   chip_values: ChipValue[];
   preview_cards: PreviewCard[];
-  result_commitment: string;
+  result_commitment: string | null;
   rake_bps: number;
 };
 

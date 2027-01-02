@@ -7,16 +7,16 @@ import { useCountdown, useCountdownActive } from "./use-countdown";
 
 let container: HTMLDivElement;
 let root: Root;
-let renders = 0;
+const rendered = vi.fn();
 
 function Active({ target }: { target: string | null }) {
-  renders += 1;
+  rendered();
   const active = useCountdownActive(target, 0);
   return <span>{active ? "open" : "closed"}</span>;
 }
 
 function Remaining({ target }: { target: string | null }) {
-  renders += 1;
+  rendered();
   const ms = useCountdown(target, 0);
   return <span>{Math.ceil(ms / 1000)}</span>;
 }
@@ -26,7 +26,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-12-29T10:00:00.000Z"));
   container = document.createElement("div");
   root = createRoot(container);
-  renders = 0;
+  rendered.mockClear();
 });
 
 afterEach(() => {
@@ -38,13 +38,13 @@ describe("useCountdownActive", () => {
   it("is open until the deadline and flips exactly once, without 100 ms re-renders", () => {
     act(() => root.render(<Active target="2026-12-29T10:00:05.000Z" />));
     expect(container.textContent).toBe("open");
-    const before = renders;
+    const before = rendered.mock.calls.length;
     act(() => vi.advanceTimersByTime(4_900));
     expect(container.textContent).toBe("open");
-    expect(renders).toBe(before);
+    expect(rendered).toHaveBeenCalledTimes(before);
     act(() => vi.advanceTimersByTime(200));
     expect(container.textContent).toBe("closed");
-    expect(renders).toBe(before + 1);
+    expect(rendered).toHaveBeenCalledTimes(before + 1);
   });
 
   it("is closed for a past deadline or none", () => {
@@ -63,8 +63,27 @@ describe("useCountdown", () => {
     expect(container.textContent).toBe("1");
     act(() => vi.advanceTimersByTime(600));
     expect(container.textContent).toBe("0");
-    const at_zero = renders;
+    const at_zero = rendered.mock.calls.length;
     act(() => vi.advanceTimersByTime(10_000));
-    expect(renders).toBe(at_zero);
+    expect(rendered).toHaveBeenCalledTimes(at_zero);
   });
+});
+
+it("shows 30 → 29 → 28 with a slow clock and never resets on refresh", () => {
+  const end = new Date(Date.now() + 30_000).toISOString();
+  function Clock({ offset }: { offset: number }) {
+    return Math.ceil(useCountdown(end, offset, 30_000) / 1000);
+  }
+  const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+  act(() => root.render(<Clock offset={-100} />));
+  expect(container.textContent).toBe("30");
+  advance(1100);
+  expect(container.textContent).toBe("29");
+  advance(1000);
+  expect(container.textContent).toBe("28");
+  advance(3300);
+  act(() => root.render(<Clock offset={0} />));
+  expect(container.textContent).toBe("25");
+  advance(24_600);
+  expect(container.textContent).toBe("0");
 });

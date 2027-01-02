@@ -202,7 +202,7 @@ function buildSnapshot(round: EngineRound, history: RecentRound[], balance: bigi
 
 export function useDemoTeenPattiGame() {
   const [snapshot, setSnapshot] = useState<TeenPattiSnapshot | null>(null);
-  const [loading, setLoading] = useState(true);
+  const loading = snapshot === null;
   const [resultModalOpen, setResultModalOpen] = useState(false);
   const roundRef = useRef<EngineRound | null>(null);
   const historyRef = useRef<RecentRound[]>([]);
@@ -210,7 +210,6 @@ export function useDemoTeenPattiGame() {
   const walletVersionRef = useRef(1);
   const revealedRef = useRef<string | null>(null);
   const snapshotRef = useRef<TeenPattiSnapshot | null>(null);
-  const resultModalTimerRef = useRef<number | null>(null);
 
   const publish = useCallback(() => {
     const round = roundRef.current;
@@ -249,7 +248,6 @@ export function useDemoTeenPattiGame() {
     const now = Date.now();
     roundRef.current = createRound(1, now);
     publish();
-    setLoading(false);
 
     const timer = window.setInterval(() => {
       const tick = Date.now();
@@ -270,22 +268,9 @@ export function useDemoTeenPattiGame() {
           round.phaseEndsAt = tick + DEMO_TEEN_PATTI.result_duration_ms;
           if (revealedRef.current !== round.id) {
             revealedRef.current = round.id;
-            if (resultModalTimerRef.current !== null) {
-              window.clearTimeout(resultModalTimerRef.current);
-            }
-            const activeRoundId = round.id;
-            // Delay modal until card flip animation & winner announcement finish on the table
-            resultModalTimerRef.current = window.setTimeout(() => {
-              if (roundRef.current?.id === activeRoundId && roundRef.current?.phase === "result_revealed") {
-                setResultModalOpen(true);
-              }
-            }, 2_200);
+            setResultModalOpen(true);
           }
         } else {
-          if (resultModalTimerRef.current !== null) {
-            window.clearTimeout(resultModalTimerRef.current);
-            resultModalTimerRef.current = null;
-          }
           const finished = buildRound(round);
           const pot = round.bettors.reduce((total, bettor) => total + BigInt(bettor.total_amount), 0n);
           const payout = round.myBets.reduce((total, bet) => {
@@ -329,9 +314,6 @@ export function useDemoTeenPattiGame() {
 
     return () => {
       window.clearInterval(timer);
-      if (resultModalTimerRef.current !== null) {
-        window.clearTimeout(resultModalTimerRef.current);
-      }
     };
   }, [publish, settle]);
 

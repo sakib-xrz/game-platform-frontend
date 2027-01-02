@@ -221,7 +221,7 @@ export function useGreedyDrawPresentation(
     result &&
     result.round_id === round.id &&
     ["result_revealed", "settling", "settled"].includes(round.status);
-  const { board, finishing, delayMs } = useGreedyDrawFocus({
+  const { board } = useGreedyDrawFocus({
     roundId: round?.id,
     isDrawing: round?.status === "drawing",
     awaitingDraw:
@@ -237,19 +237,7 @@ export function useGreedyDrawPresentation(
     serverOffsetMs,
     playSound,
   });
-  const display = useMemo(() => {
-    if (!finishing || !snapshot || !round) return snapshot;
-    return {
-      ...snapshot,
-      round: { ...round, status: "drawing", result: null },
-      recent_history: snapshot.recent_history.filter((entry) => entry.id !== round.id),
-    };
-  }, [snapshot, round, finishing]);
-  return {
-    drawBoard: board,
-    options,
-    snapshot: display,
-    resultModalOpen: resultModalOpen && !finishing,
-    resultModalDisplayMs: Math.max(MIN_RESULT_MS, resultModalDisplayMs - delayMs),
-  };
+  // A late animation frame must never consume any of the result window.
+  // The board can finish its last steps underneath the live popup.
+  return { drawBoard: board, options, snapshot, resultModalOpen, resultModalDisplayMs };
 }
