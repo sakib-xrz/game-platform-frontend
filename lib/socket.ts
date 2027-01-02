@@ -37,3 +37,22 @@ export function getGameSocket(game: string): Socket {
 }
 
 export { SOCKET_URL };
+
+// During a rolling restart the outgoing API explicitly disconnects its
+// sockets. Socket.IO reconnects transport failures, but not this reason.
+// Leave snapshot recovery to the board's normal "connect" listener.
+export function watchServerRestart(client: Socket) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const retry = (reason: string) => {
+    if (reason !== "io server disconnect" || timer !== undefined) return;
+    timer = setTimeout(() => {
+      timer = undefined;
+      if (!client.connected && !client.active) client.connect();
+    }, 500 + Math.floor(Math.random() * 1000));
+  };
+  client.on("disconnect", retry);
+  return () => {
+    client.off("disconnect", retry);
+    clearTimeout(timer);
+  };
+}

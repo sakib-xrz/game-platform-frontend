@@ -8,7 +8,7 @@ import { useRoundOpeningRecovery } from "./use-round-opening-recovery";
 import { unpackPublicBets } from "@/lib/bet-packet";
 import { betConfirmation } from "@/lib/bet-confirmation";
 import { createBetRequestId } from "@/lib/request-id";
-import { getGameSocket } from "@/lib/socket";
+import { getGameSocket, watchServerRestart } from "@/lib/socket";
 import { applyTableBatch, mergeRoundPublicState } from "@/lib/teen-patti-public-state";
 import { showToast, type ToastKind } from "@/lib/toast";
 import type {
@@ -511,6 +511,7 @@ export function useTeenPattiGame() {
   useEffect(() => {
     mountedRef.current = true;
     let socket: Socket | null = null;
+    let stopWatchingRestart: (() => void) | undefined;
 
     const handleDurableEvent = (payload: { event_id?: string }, action: () => void) => {
       if (eventAlreadySeen(payload?.event_id, seenEventIdsRef.current)) return;
@@ -740,6 +741,7 @@ export function useTeenPattiGame() {
       socket.on("teen_patti.round.cancelled", onRoundRefresh);
       socket.on("teen_patti.round.refunded", onRoundRefresh);
       socket.on("wallet.balance.updated", onWalletUpdate);
+      stopWatchingRestart = watchServerRestart(socket);
       socket.connect();
     } catch {
       // Socket callbacks own later transitions.
@@ -771,6 +773,7 @@ export function useTeenPattiGame() {
       window.clearInterval(fallbackTimer);
       if (resultCloseTimerRef.current) window.clearTimeout(resultCloseTimerRef.current);
       if (socket) {
+        stopWatchingRestart?.();
         socket.off("connect");
         socket.off("disconnect", onDisconnect);
         socket.off("platform.connected", onConnected);

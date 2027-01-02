@@ -26,7 +26,7 @@ import { useRoundOpeningRecovery } from "./use-round-opening-recovery";
 import { unpackPublicBets } from "@/lib/bet-packet";
 import { betConfirmation } from "@/lib/bet-confirmation";
 import { createBetRequestId } from "@/lib/request-id";
-import { getGameSocket } from "@/lib/socket";
+import { getGameSocket, watchServerRestart } from "@/lib/socket";
 import { showToast, toast, type ToastKind, type ToastOptions } from "@/lib/toast";
 
 // One id for the wallet-lock notice so it is replaced, not stacked, and is
@@ -642,6 +642,7 @@ export function useGreedyGame(
     mountedRef.current = true;
     const landingTimers = landingTimersRef.current;
     let socket: Socket | null = null;
+    let stopWatchingRestart: (() => void) | undefined;
 
     const handleDurableEvent = (payload: { event_id?: string }, action: () => void) => {
       if (eventAlreadySeen(payload?.event_id, seenEventIdsRef.current)) return;
@@ -960,6 +961,7 @@ export function useGreedyGame(
       socket.on(`${eventPrefix}.round.refunded`, onRoundRefresh);
       socket.on(`${eventPrefix}.config.updated`, onRoundRefresh);
       socket.on("wallet.balance.updated", onWalletUpdate);
+      stopWatchingRestart = watchServerRestart(socket);
       socket.connect();
     } catch {
       // The initial state is already disconnected; socket callbacks own later transitions.
@@ -993,6 +995,7 @@ export function useGreedyGame(
       for (const timer of landingTimers) window.clearTimeout(timer);
       landingTimers.clear();
       if (socket) {
+        stopWatchingRestart?.();
         socket.off("connect");
         socket.off("disconnect", onDisconnect);
         socket.off("platform.connected", onConnected);
