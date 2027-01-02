@@ -4,20 +4,7 @@ button.trigger {
   overflow: visible;
   position: relative;
 }
-.trigger .tag {
-  position: absolute;
-  bottom: -5px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 1px 4px;
-  border-radius: 8px;
-  background: #2d1649;
-  border: 1px solid #f5ce79;
-  color: #fff3c9;
-  font: 800 clamp(8px, 2.1cqw, 10px)/1.2 system-ui, sans-serif;
-  white-space: nowrap;
-  z-index: 2;
-}
+
 dialog.panel {
   padding: 0;
   margin: auto;
@@ -33,15 +20,84 @@ dialog.panel {
   white-space: normal;
   overscroll-behavior: contain;
 }
-.panel::backdrop { background: #090519aa; }
-.body { padding: 18px; }
-.header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.header h2 { font-size: 20px; font-weight: 800; color: #ffe29b; }
-.header button {
-  display: grid; place-items: center; border-radius: 50%;
-  width: 36px; height: 36px; color: #fff; background: #ffffff17; cursor: pointer;
+
+.panel::backdrop {
+  background: #090519aa;
 }
-.body .note { margin: 14px 0 10px; color: #d1c6e1; font-size: 12px; }
-.body ul { margin: 0; list-style: none; padding: 0; }
-.body li { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid #ffffff1a; overflow-wrap: anywhere; }
-.body li span { display: inline-flex; align-items: center; gap: 4px; color: #ffe29b; font-size: 11px; font-weight: 800; }
+
+.body {
+  padding: 18px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.header h2 {
+  font-size: 20px;
+  font-weight: 800;
+  color: #ffe29b;
+  margin: 0;
+}
+
+.header p {
+  margin: 2px 0 0;
+  color: #d1c6e1;
+  font-size: 12px;
+}
+
+.header button {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  color: #fff;
+  background: #ffffff17;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.body ul {
+  margin: 0;
+  list-style: none;
+  padding: 0;
+}
+
+.body li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 0;
+  border-top: 1px solid #ffffff1a;
+  overflow-wrap: anywhere;
+}
+
+.avatar {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.name {
+  font-weight: 600;
+  color: #fff9e8;
+}
+
+.name em {
+  font-style: normal;
+  color: #ffe29b;
+  font-weight: 700;
+}
+
+.empty {
+  margin: 12px 0 2px;
+  padding-top: 12px;
+  border-top: 1px solid #ffffff1a;
+  color: #d1c6e1;
+  font-size: 13px;
+}

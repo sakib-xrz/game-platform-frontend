@@ -374,7 +374,10 @@ function Lucky77GameScreenView({
         </button>
         <RoundParticipants
           key={snapshot?.round?.id}
+          roundId={snapshot?.round?.id}
           bettors={snapshot?.round?.bettors}
+          myBets={snapshot?.my_bets}
+          currentUserId={snapshot?.wallet.user_id}
           className={clsx(
             "l77-toolbar__round-button l77-toolbar__players",
             betLandings.some((l) => !l.isMine) && "l77-toolbar__players--pulse",

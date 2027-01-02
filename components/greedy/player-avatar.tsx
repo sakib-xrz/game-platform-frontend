@@ -3,6 +3,7 @@
 import clsx from "clsx";
 import type { CSSProperties } from "react";
 import { useChipTheme } from "@/components/chip-palette-context";
+import { playerDisplayName } from "@/lib/player-display";
 import type { PlayerIdentity } from "@/types/greedy";
 
 export function PlayerAvatar({
@@ -25,7 +26,7 @@ export function PlayerAvatar({
     <span
       className={clsx("player-avatar", className)}
       aria-hidden={decorative || undefined}
-      aria-label={decorative ? undefined : `${player.display_name || player.user_id} bet coin`}
+      aria-label={decorative ? undefined : `${playerDisplayName(player)} bet coin`}
       style={{
         "--chip-rim": theme.rim,
         "--chip-core": theme.core,

@@ -566,7 +566,10 @@ function GreedyGameScreenView({
           </button>
           <RoundParticipants
             key={snapshot?.round?.id}
+            roundId={snapshot?.round?.id}
             bettors={snapshot?.round?.bettors}
+            myBets={snapshot?.my_bets}
+            currentUserId={snapshot?.wallet.user_id}
             className={clsx(
               "machine-control machine-control--players",
               betLandings.some((l) => !l.isMine) && "machine-control--pulse",

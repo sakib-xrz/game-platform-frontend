@@ -723,8 +723,12 @@ function TeenPattiGameScreenView({
             </button>
             <RoundParticipants
               key={snapshot?.round?.id}
+              roundId={snapshot?.round?.id}
               bettors={snapshot?.round?.bettors}
-              className="tp-control tp-control--static"
+              myBets={snapshot?.my_bets}
+              currentUserId={snapshot?.wallet.user_id}
+              currentUserName={snapshot?.player?.display_name}
+              className="tp-control"
               countClassName="tp-control__count"
             />
           </nav>

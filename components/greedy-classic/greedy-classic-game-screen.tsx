@@ -463,7 +463,10 @@ function GreedyClassicGameScreenView({
         <div className="gc-toolbar__status">
           <RoundParticipants
             key={snapshot?.round?.id}
+            roundId={snapshot?.round?.id}
             bettors={snapshot?.round?.bettors}
+            myBets={snapshot?.my_bets}
+            currentUserId={snapshot?.wallet.user_id}
             className={clsx(
               "gc-toolbar__button gc-toolbar__button--players",
               betLandings.some((l) => !l.isMine) && "gc-toolbar__button--pulse",
