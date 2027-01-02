@@ -31,7 +31,7 @@ export function ResultModal({
   const resultRoundId = result?.round_id;
   const displayMs = Math.max(
     800,
-    Math.min(displayDurationMs, 7_000),
+    Math.min(displayDurationMs, 30_000),
   );
   const [clock, setClock] = useState<ModalClock>({ roundId: "", deadline: 0, now: 0 });
   const closeButtonRef = useRef<HTMLButtonElement>(null);

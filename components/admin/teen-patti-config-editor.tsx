@@ -1,7 +1,10 @@
 "use client";
 
+import { TimingFields } from "./game/round-timing";
+import { defaultTiming } from "@/lib/round-timing";
+
 import { adminErrorText } from "@/lib/admin-error-notify";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { CheckCircle2, Loader2, Plus, Save, Trash2 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -28,128 +31,12 @@ import type {
 
 export const TEEN_PATTI_MIN_RESULT_DURATION_MS = 5000;
 
-const timingFields = [
-  {
-    name: "betting_duration_ms" as const,
-    label: "বেটিং সময়",
-    min: 3,
-    max: 120,
-  },
-  {
-    name: "lock_duration_ms" as const,
-    label: "লক সময়",
-    min: 0.25,
-    max: 10,
-  },
-  {
-    name: "drawing_duration_ms" as const,
-    label: "ড্র সময়",
-    min: 1,
-    max: 30,
-  },
-  {
-    name: "result_duration_ms" as const,
-    label: "ফলাফল দেখানোর সময়",
-    min: TEEN_PATTI_MIN_RESULT_DURATION_MS / 1000,
-    max: 30,
-  },
-];
-
-function secondsToMilliseconds(value: number) {
-  return Math.round(value * 1000);
-}
-
-function formatSecondsFromMilliseconds(valueMs: number) {
-  const seconds = valueMs / 1000;
-  return Number.isInteger(seconds) ? String(seconds) : String(seconds);
-}
-
 function formatRakePercent(rakeBps: number) {
   return `${(rakeBps / 100).toFixed(2)}%`;
 }
 
-function DurationSecondsField({
-  id,
-  label,
-  min,
-  max,
-  valueMs,
-  disabled,
-  onChangeMs,
-}: {
-  id: string;
-  label: string;
-  min: number;
-  max: number;
-  valueMs: number;
-  disabled?: boolean;
-  onChangeMs: (valueMs: number) => void;
-}) {
-  const [draft, setDraft] = useState(() =>
-    formatSecondsFromMilliseconds(valueMs),
-  );
-  const committedMs = useRef(valueMs);
-
-  useEffect(() => {
-    if (committedMs.current !== valueMs) {
-      committedMs.current = valueMs;
-      setDraft(formatSecondsFromMilliseconds(valueMs));
-    }
-  }, [valueMs]);
-
-  return (
-    <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
-      <div className="relative">
-        <Input
-          id={id}
-          type="text"
-          inputMode="decimal"
-          disabled={disabled}
-          value={draft}
-          className="pr-10"
-          onChange={(event) => {
-            const raw = event.target.value;
-            if (raw !== "" && !/^\d*\.?\d*$/.test(raw)) return;
-            setDraft(raw);
-            if (raw === "" || raw === ".") return;
-            const next = Number(raw);
-            if (Number.isFinite(next)) {
-              const ms = secondsToMilliseconds(next);
-              committedMs.current = ms;
-              onChangeMs(ms);
-            }
-          }}
-          onBlur={() => {
-            if (draft === "" || draft === ".") {
-              setDraft(formatSecondsFromMilliseconds(valueMs));
-              return;
-            }
-            const next = Number(draft);
-            if (!Number.isFinite(next)) {
-              setDraft(formatSecondsFromMilliseconds(valueMs));
-              return;
-            }
-            const clamped = Math.min(max, Math.max(min, next));
-            const ms = secondsToMilliseconds(clamped);
-            committedMs.current = ms;
-            onChangeMs(ms);
-            setDraft(formatSecondsFromMilliseconds(ms));
-          }}
-        />
-        <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-slate-500">
-          সেকেন্ড
-        </span>
-      </div>
-    </div>
-  );
-}
-
 export const newTeenPattiConfigDefaults: CreateTeenPattiAdminConfigInput = {
-  betting_duration_ms: 15000,
-  lock_duration_ms: 1500,
-  drawing_duration_ms: 5500,
-  result_duration_ms: 5000,
+  ...defaultTiming,
   min_bet: "10",
   max_single_bet: "10000",
   max_round_bet: "50000",
@@ -203,6 +90,7 @@ export function TeenPattiConfigEditor({
   const {
     register,
     control,
+    setValue,
     handleSubmit,
     formState: { isSubmitting },
   } = useForm<CreateTeenPattiAdminConfigInput>({ defaultValues: initial });
@@ -264,25 +152,8 @@ export function TeenPattiConfigEditor({
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-          {timingFields.map(({ name, label, min, max }) => (
-            <Controller
-              key={name}
-              control={control}
-              name={name}
-              render={({ field }) => (
-                <DurationSecondsField
-                  id={name}
-                  label={label}
-                  min={min}
-                  max={max}
-                  disabled={readOnly}
-                  valueMs={field.value}
-                  onChangeMs={field.onChange}
-                />
-              )}
-            />
-          ))}
-          {(["min_bet", "max_single_bet", "max_round_bet"] as const).map(
+          <TimingFields initial={initial} readOnly={readOnly} minResult={TEEN_PATTI_MIN_RESULT_DURATION_MS / 1000} onChange={(name, ms) => setValue(name, ms, { shouldDirty: true })} />
+      {(["min_bet", "max_single_bet", "max_round_bet"] as const).map(
             (name) => (
               <div className="space-y-2" key={name}>
                 <Label htmlFor={name}>{name.replaceAll("_", " ")}</Label>

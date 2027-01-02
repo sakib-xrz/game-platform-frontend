@@ -34,7 +34,7 @@ export type GameDescriptor = {
     pause: () => Promise<unknown>;
     publish: (id: string) => Promise<unknown>;
     publishApproved: (approvalId: string) => Promise<unknown>;
-    createConfig: (payload: never) => Promise<unknown>;
+    createConfig: (payload: never) => Promise<AnyConfig>;
     updateConfig: (id: string, payload: never) => Promise<unknown>;
     cloneConfig?: (id: string) => Promise<{ id: string }>;
   };

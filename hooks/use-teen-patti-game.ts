@@ -159,7 +159,7 @@ export function useTeenPattiGame() {
 
   const scheduleResultClose = useCallback((durationMs: number) => {
     if (resultCloseTimerRef.current) window.clearTimeout(resultCloseTimerRef.current);
-    const displayMs = Math.max(800, Math.min(durationMs, 8_000));
+    const displayMs = Math.max(800, Math.min(durationMs, 30_000));
     resultCloseTimerRef.current = window.setTimeout(() => setResultModalOpen(false), displayMs);
   }, []);
 

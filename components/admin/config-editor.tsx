@@ -1,7 +1,10 @@
 "use client";
 
+import { TimingFields } from "./game/round-timing";
+import { defaultTiming } from "@/lib/round-timing";
+
 import { adminErrorText } from "@/lib/admin-error-notify";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Image from "next/image";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { CheckCircle2, Loader2, Plus, Save, Trash2, Upload } from "lucide-react";
@@ -20,41 +23,11 @@ import { sanitizeAdminConfigPayload } from "@/lib/admin-config-payload";
 import type { ConfigValidationPreview } from "@/lib/admin-config-validation";
 import type { CreateAdminConfigInput } from "@/types/admin";
 
-const timingFields = [
-  { name: "betting_duration_ms" as const, label: "বেটিং সময়", min: 3, max: 120 },
-  { name: "lock_duration_ms" as const, label: "লক সময়", min: 0.25, max: 10 },
-  { name: "drawing_duration_ms" as const, label: "ড্র সময়", min: 1, max: 30 },
-  { name: "result_duration_ms" as const, label: "ফলাফল দেখানোর সময়", min: 1, max: 30 },
-];
-
-function secondsToMilliseconds(value: number) {
-  return Math.round(value * 1000);
-}
-
-function formatSecondsFromMilliseconds(valueMs: number) {
-  const seconds = valueMs / 1000;
-  return Number.isInteger(seconds) ? String(seconds) : String(seconds);
-}
-
-function DurationSecondsField({ id, label, min, max, valueMs, disabled, onChangeMs }: { id: string; label: string; min: number; max: number; valueMs: number; disabled?: boolean; onChangeMs: (valueMs: number) => void }) {
-  const [draft, setDraft] = useState(() => formatSecondsFromMilliseconds(valueMs));
-  const committedMs = useRef(valueMs);
-
-  useEffect(() => {
-    if (committedMs.current !== valueMs) {
-      committedMs.current = valueMs;
-      setDraft(formatSecondsFromMilliseconds(valueMs));
-    }
-  }, [valueMs]);
-
-  return <div className="space-y-2"><Label htmlFor={id}>{label}</Label><div className="relative"><Input id={id} type="text" inputMode="decimal" disabled={disabled} value={draft} className="pr-10" onChange={(event) => { const raw = event.target.value; if (raw !== "" && !/^\d*\.?\d*$/.test(raw)) return; setDraft(raw); if (raw === "" || raw === ".") return; const next = Number(raw); if (Number.isFinite(next)) { const ms = secondsToMilliseconds(next); committedMs.current = ms; onChangeMs(ms); } }} onBlur={() => { if (draft === "" || draft === ".") { setDraft(formatSecondsFromMilliseconds(valueMs)); return; } const next = Number(draft); if (!Number.isFinite(next)) { setDraft(formatSecondsFromMilliseconds(valueMs)); return; } const clamped = Math.min(max, Math.max(min, next)); const ms = secondsToMilliseconds(clamped); committedMs.current = ms; onChangeMs(ms); setDraft(formatSecondsFromMilliseconds(ms)); }} /><span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-slate-500">সেকেন্ড</span></div></div>;
-}
-
 /** What the player game shows for an option that has no uploaded artwork. */
 export type OptionFallbackArtwork = (option: { code: string; name: string }) => { art: ReactNode; label: string } | null;
 
 export const newConfigDefaults: CreateAdminConfigInput = {
-  betting_duration_ms: 10000, lock_duration_ms: 1000, drawing_duration_ms: 3000, result_duration_ms: 4000,
+  ...defaultTiming,
   min_bet: "10", max_single_bet: "10000", max_round_bet: "50000", notes: "",
   options: ["HOT_DOG", "KEBAB", "HAM", "STEAK", "CARROT", "CORN", "CABBAGE", "TOMATO"].map((code, index) => ({ code, name: code.replaceAll("_", " ").toLowerCase().replace(/^./, (value) => value.toUpperCase()), image_url: null, asset_id: null, display_order: index + 1, payout_numerator: ["4", "5", "6", "7", "8", "10", "15", "20"][index]!, payout_denominator: "1", probability_weight: "1", is_enabled: true })),
   chip_values: [10, 50, 100, 500].map((amount, index) => ({ amount: String(amount), display_order: index + 1, is_enabled: true })),
@@ -93,7 +66,7 @@ export function ConfigEditor({ initial, submitLabel, onSave, readOnly = false, v
   return <form className="space-y-6" onSubmit={readOnly ? (event) => event.preventDefault() : handleSubmit(submit)}>
     {error && <Alert variant="destructive"><AlertTitle>কনফিগ আটকে আছে</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
     <Card><CardHeader><CardTitle>রাউন্ডের সময় ও বেটের সীমা</CardTitle><CardDescription>সময়গুলো সেকেন্ডে দেখানো। টাকার পরিমাণ পূর্ণ সংখ্যার কয়েনে দিন।</CardDescription></CardHeader><CardContent className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-      {timingFields.map(({ name, label, min, max }) => <Controller key={name} control={control} name={name} render={({ field }) => <DurationSecondsField id={name} label={label} min={min} max={max} disabled={readOnly} valueMs={field.value} onChangeMs={field.onChange} />} />)}
+      <TimingFields initial={initial} readOnly={readOnly} onChange={(name, ms) => setValue(name, ms, { shouldDirty: true })} />
       {(["min_bet", "max_single_bet", "max_round_bet"] as const).map((name) => <div className="space-y-2" key={name}><Label htmlFor={name}>{name.replaceAll("_", " ")}</Label><Input id={name} inputMode="numeric" disabled={readOnly} {...register(name)} /></div>)}
       <div className="space-y-2 md:col-span-2 xl:col-span-4"><Label htmlFor="notes">নিজেদের নোট</Label><Textarea id="notes" rows={3} disabled={readOnly} {...register("notes")} /></div>
     </CardContent></Card>

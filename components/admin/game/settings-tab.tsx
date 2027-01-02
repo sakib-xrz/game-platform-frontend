@@ -16,7 +16,9 @@ import { isGameApprovalExempt, permissionsFor } from "@/lib/admin-permissions";
 import { cn } from "@/lib/utils";
 import type { AdminApproval } from "@/types/admin";
 import type { AnyConfig, GameDescriptor } from "./descriptors";
-import { CONFIG_STATUS_BN, seconds } from "./shared";
+import { CONFIG_STATUS_BN } from "./shared";
+import { TimingSummary } from "./round-timing";
+import { timingFields, type RoundTiming } from "@/lib/round-timing";
 
 export function SettingsTab({ game, activeConfigId }: { game: GameDescriptor; activeConfigId: string | null }) {
   const identity = useAdminIdentity();
@@ -69,21 +71,21 @@ export function SettingsTab({ game, activeConfigId }: { game: GameDescriptor; ac
 
   async function save(payload: unknown) {
     if (!editing) return;
-    try {
-      await game.client.updateConfig(editing.id, payload as never);
-    } catch (error) {
-      // Some games' servers only edit drafts. For the live version, make a
-      // copy with these values and publish it (instant for super admins).
-      const status = (error as { status?: number })?.status;
-      if (editing.status !== "published" || status !== 409 || !game.client.cloneConfig) throw error;
-      const draft = await game.client.cloneConfig(editing.id);
-      await game.client.updateConfig(draft.id, payload as never);
-      const published = (await game.client.publish(draft.id)) as { approval_id?: string } | undefined;
-      toast.success(published?.approval_id ? "নতুন ভার্সন বানিয়ে পাবলিশের অনুরোধ পাঠানো হয়েছে" : "নতুন ভার্সন বানিয়ে চালু করা হয়েছে");
+    const timingChanged = timingFields.some(({ name }) => editing[name] !== (payload as RoundTiming)[name]);
+    if (editing.status === "published" && (timingChanged || game.slug === "lucky-77")) {
+      const latest = (await game.client.configs()).find((item) => item.status === "published");
+      if (!latest || latest.id !== editing.id || latest.updated_at !== editing.updated_at) {
+        await refresh();
+        throw new Error("চালু সেটিং বদলেছে। আবার খুলে দেখুন।");
+      }
+      const draft = await game.client.createConfig(payload as never);
       setEditing(null);
+      if (canPublish) setPublishing(draft);
+      else toast.success("নতুন ড্রাফট সেভ হয়েছে");
       await refresh();
       return;
     }
+    await game.client.updateConfig(editing.id, payload as never);
     toast.success(editing.status === "published" ? "চালু সেটিং আপডেট হয়েছে" : "ড্রাফট সেভ হয়েছে");
     setEditing(null);
     await refresh();
@@ -105,11 +107,11 @@ export function SettingsTab({ game, activeConfigId }: { game: GameDescriptor; ac
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-lg font-semibold">ভার্সন {config.version}</span>
                   <span className={cn("rounded-full px-2 py-0.5 text-sm font-medium", live ? "bg-ledger text-white" : config.status === "draft" ? "bg-coin-soft text-coin" : "bg-paper text-muted")}>
-                    {live ? "প্লেয়াররা এটায় খেলছে" : CONFIG_STATUS_BN[config.status] ?? config.status}
+                    {live ? "চালু সেটিং" : CONFIG_STATUS_BN[config.status] ?? config.status}
                   </span>
                 </div>
                 <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
-                  <div><dt className="text-muted">বেটের সময়</dt><dd>{seconds(config.betting_duration_ms)}</dd></div>
+                  <TimingSummary config={config} />
                   <div><dt className="text-muted">বেটের সীমা</dt><dd>{formatCoins(config.min_bet)} – {formatCoins(config.max_single_bet)}</dd></div>
                   <div><dt className="text-muted">{game.optionWord}</dt><dd>{config.options.filter((item) => item.is_enabled).length}টি চালু</dd></div>
                   <div><dt className="text-muted">চিপ</dt><dd>{config.chip_values.filter((item) => item.is_enabled).length}টি</dd></div>
@@ -168,12 +170,12 @@ export function SettingsTab({ game, activeConfigId }: { game: GameDescriptor; ac
           <SheetHeader className="px-5 pt-5">
             <SheetTitle className="text-lg text-navy">ভার্সন {editing?.version} {canEdit ? "বদলান" : "দেখুন"}</SheetTitle>
             <SheetDescription className="text-muted">
-              {editing?.status === "published" ? "এটা চালু সেটিং — সেভ করলে সাথে সাথে প্লেয়ারদের জন্য বদলে যাবে।" : "ড্রাফট সেভ করে তারপর পাবলিশ করুন।"}
+              {editing?.status === "published" ? "সময় বদলালে নতুন ড্রাফট তৈরি হবে। পাবলিশের পর পরের রাউন্ডে নতুন সময় চালু হবে।" : "ড্রাফট সেভ করে তারপর পাবলিশ করুন।"}
             </SheetDescription>
           </SheetHeader>
           {editing && (
             <div className="px-5 pb-8">
-              <Editor config={editing} readOnly={!canEdit} submitLabel={editing.status === "published" ? "চালু সেটিং আপডেট করুন" : "ড্রাফট সেভ করুন"} onSave={save} />
+              <Editor config={editing} readOnly={!canEdit || !["published", "draft"].includes(editing.status)} submitLabel={editing.status === "published" ? "পরিবর্তন সেভ করুন" : "ড্রাফট সেভ করুন"} onSave={save} />
             </div>
           )}
         </SheetContent>
@@ -184,9 +186,10 @@ export function SettingsTab({ game, activeConfigId }: { game: GameDescriptor; ac
           <DialogHeader>
             <DialogTitle>ভার্সন {publishing?.version} পাবলিশ করবেন?</DialogTitle>
             <DialogDescription>
-              {instant ? "সাথে সাথে চালু হবে; পরের রাউন্ড থেকে প্লেয়াররা এই সেটিংয়ে খেলবে।" : "আরেকজন অ্যাডমিনের অনুমোদনের পর আপনি চালু করতে পারবেন।"}
+              {instant ? "পরের রাউন্ড থেকে প্লেয়াররা এই সেটিংয়ে খেলবে।" : "আরেকজন অ্যাডমিনের অনুমোদনের পর আপনি চালু করতে পারবেন।"}
             </DialogDescription>
           </DialogHeader>
+          {publishing && <dl className="grid grid-cols-2 gap-3 text-sm"><TimingSummary config={publishing} /></dl>}
           {publishing && <p className="rounded-xl bg-paper p-3 text-sm">{game.mathSummary(publishing)}</p>}
           <DialogFooter>
             <button type="button" onClick={() => setPublishing(null)} className="h-10 rounded-xl border border-line px-4">ফিরে যান</button>

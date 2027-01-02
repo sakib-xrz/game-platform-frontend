@@ -147,7 +147,7 @@ export function useGreedyGame(
   const [fatalError, setFatalError] = useState<string | null>(null);
   const [debitLockReason, setDebitLockReason] = useState<string | null>(null);
   const [resultModalOpen, setResultModalOpen] = useState(false);
-  const [resultModalDisplayMs, setResultModalDisplayMs] = useState(3_500);
+  const [resultModalDisplayMs, setResultModalDisplayMs] = useState(5_000);
   const [betLandings, setBetLandings] = useState<BetLanding[]>([]);
 
   const mountedRef = useRef(false);
@@ -218,7 +218,7 @@ export function useGreedyGame(
 
   const scheduleResultClose = useCallback((durationMs: number) => {
     if (resultCloseTimerRef.current) window.clearTimeout(resultCloseTimerRef.current);
-    const displayMs = Math.max(800, Math.min(durationMs, 7_000));
+    const displayMs = Math.max(800, Math.min(durationMs, 30_000));
     resultCloseTimerRef.current = window.setTimeout(() => setResultModalOpen(false), displayMs);
   }, []);
 
@@ -569,11 +569,12 @@ export function useGreedyGame(
       round.status === "settling" ||
       round.status === "settled"
     ) {
+      const revealedAt = round.result?.revealed_at ?? round.result_reveal_at;
       deadlineIso =
         round.result_ends_at ??
-        (round.result_reveal_at
+        (revealedAt
           ? new Date(
-              new Date(round.result_reveal_at).getTime() + round.result_duration_ms,
+              new Date(revealedAt).getTime() + round.result_duration_ms,
             ).toISOString()
           : null);
     }
@@ -762,7 +763,7 @@ export function useGreedyGame(
           const resultDurationMs =
             updated.round?.result_duration_ms
             ?? updated.active_config.result_duration_ms
-            ?? 3_500;
+            ?? 5_000;
           const resultAgeMs = Math.max(
             0,
             Date.now() + serverOffsetRef.current - new Date(payload.revealed_at).getTime(),

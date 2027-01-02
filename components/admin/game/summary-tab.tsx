@@ -13,7 +13,7 @@ import { permissionsFor } from "@/lib/admin-permissions";
 import { MODE_LABELS_BN } from "@/lib/house-profit-labels";
 import type { AdminRuntime, SteeringMode } from "@/types/admin";
 import type { GameDescriptor } from "./descriptors";
-import { seconds } from "./shared";
+import { TimingSummary, MeasuredTiming } from "./round-timing";
 
 const AVAILABILITY = [
   { value: "active", label: "চালু — প্লেয়াররা খেলতে পারবে" },
@@ -48,11 +48,11 @@ export function SummaryTab({ game, runtime }: { game: GameDescriptor; runtime: A
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      <Section title="চালু সেটিং এক নজরে" description="প্লেয়াররা এখন যে নিয়মে খেলছে।">
+      <Section title="চালু সেটিং এক নজরে" description={runtime.current_round && runtime.current_round.config_version_id !== config?.id ? "নতুন সেটিং পরের রাউন্ড থেকে কার্যকর হবে।" : "প্লেয়াররা এখন যে নিয়মে খেলছে।"}>
         {config ? (
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-            <div><dt className="text-muted">বেট নেওয়ার সময়</dt><dd className="font-semibold">{seconds(config.betting_duration_ms)}</dd></div>
-            <div><dt className="text-muted">ড্র-এর সময়</dt><dd className="font-semibold">{seconds(config.drawing_duration_ms)}</dd></div>
+            <TimingSummary config={config} />
+            {can["round.read"] && <MeasuredTiming slug={game.slug} configId={config.id} />}
             <div><dt className="text-muted">এক বেটে</dt><dd className="font-semibold">{formatCoins(config.min_bet)} – {formatCoins(config.max_single_bet)} কয়েন</dd></div>
             <div><dt className="text-muted">এক রাউন্ডে সর্বোচ্চ</dt><dd className="font-semibold">{formatCoins(config.max_round_bet)} কয়েন</dd></div>
             <div className="col-span-2 rounded-xl bg-paper p-3">

@@ -27,4 +27,4 @@ export const CONFIG_STATUS_BN: Record<string, string> = {
   retired: "পুরোনো",
 };
 
-export const seconds = (ms: number) => `${Number((ms / 1000).toFixed(1))} সেকেন্ড`;
+export const seconds = (ms: number) => `${ms / 1000} সেকেন্ড`;

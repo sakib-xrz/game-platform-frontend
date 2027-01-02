@@ -1,3 +1,5 @@
+import { defaultTiming } from "@/lib/round-timing";
+
 export type DemoOption = {
   id: string;
   code: string;
@@ -81,10 +83,7 @@ export const DEMO_GREEDY_CATALOGS: Record<DemoGreedyKind, DemoGreedyCatalog> = {
     gameCode: "GREEDY",
     gameName: "Greedy",
     singleOptionPerRound: false,
-    betting_duration_ms: 30_000,
-    lock_duration_ms: 1_000,
-    drawing_duration_ms: 10_000,
-    result_duration_ms: 5_000,
+    ...defaultTiming,
     min_bet: "100",
     max_single_bet: "50000",
     max_round_bet: "500000",
@@ -105,10 +104,7 @@ export const DEMO_GREEDY_CATALOGS: Record<DemoGreedyKind, DemoGreedyCatalog> = {
     gameCode: "GREEDY_CLASSIC",
     gameName: "Monkey Wheel",
     singleOptionPerRound: false,
-    betting_duration_ms: 30_000,
-    lock_duration_ms: 1_000,
-    drawing_duration_ms: 10_000,
-    result_duration_ms: 5_000,
+    ...defaultTiming,
     min_bet: "10",
     max_single_bet: "50000",
     max_round_bet: "500000",
@@ -140,10 +136,7 @@ export const DEMO_GREEDY_CATALOGS: Record<DemoGreedyKind, DemoGreedyCatalog> = {
       "APPLE",
       "WATERMELON",
     ],
-    betting_duration_ms: 15_000,
-    lock_duration_ms: 1_000,
-    drawing_duration_ms: 10_000,
-    result_duration_ms: 5_000,
+    ...defaultTiming,
     min_bet: "10",
     max_single_bet: "10000",
     max_round_bet: "50000",
@@ -159,10 +152,7 @@ export const DEMO_GREEDY_CATALOGS: Record<DemoGreedyKind, DemoGreedyCatalog> = {
 export const DEMO_TEEN_PATTI = {
   gameCode: "TEEN_PATTI",
   gameName: "Teen Patti",
-  betting_duration_ms: 15_000,
-  lock_duration_ms: 1_500,
-  drawing_duration_ms: 10_000,
-  result_duration_ms: 5_000,
+  ...defaultTiming,
   min_bet: "10",
   max_single_bet: "10000",
   max_round_bet: "50000",

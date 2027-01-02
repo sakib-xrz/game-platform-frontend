@@ -32,7 +32,7 @@ export function ClassicResultModal({
   const round = snapshot.round;
   const result = round?.result;
   const resultRoundId = result?.round_id;
-  const displayMs = Math.max(800, Math.min(displayDurationMs, 7_000));
+  const displayMs = Math.max(800, Math.min(displayDurationMs, 30_000));
   const [clock, setClock] = useState<ResultClock>({
     roundId: "",
     deadline: 0,
