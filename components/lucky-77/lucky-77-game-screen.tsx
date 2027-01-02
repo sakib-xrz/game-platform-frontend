@@ -1,9 +1,10 @@
 "use client";
 
+import { RoundParticipants } from "@/components/round-participants";
 import { ChipPaletteProvider } from "@/components/chip-palette-context";
 import clsx from "clsx";
 import Link from "next/link";
-import { ArrowLeft, RefreshCw, Trophy, Users, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowLeft, RefreshCw, Trophy, Volume2, VolumeX, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PlayerAvatar } from "@/components/greedy/player-avatar";
 import { GameLoadingScreen } from "@/components/game-loading-screen";
@@ -193,13 +194,6 @@ function Lucky77GameScreenView({
     return groups;
   }, [snapshot?.round?.bettors]);
 
-  const joinedPlayerCount = useMemo(() => {
-    const ids = new Set<string>();
-    for (const bettor of snapshot?.round?.bettors ?? []) {
-      ids.add(bettor.user_id);
-    }
-    return ids.size;
-  }, [snapshot?.round?.bettors]);
 
   const backedOptionId =
     snapshot?.my_bets.find((bet) => bet.round_id === snapshot.round?.id)?.option
@@ -378,17 +372,15 @@ function Lucky77GameScreenView({
             <VolumeX aria-hidden="true" />
           )}
         </button>
-        <span
+        <RoundParticipants
+          key={snapshot?.round?.id}
+          bettors={snapshot?.round?.bettors}
           className={clsx(
             "l77-toolbar__round-button l77-toolbar__players",
             betLandings.some((l) => !l.isMine) && "l77-toolbar__players--pulse",
           )}
-          aria-label={`${joinedPlayerCount} players in this round`}
-          title="Players who joined this round"
-        >
-          <Users aria-hidden="true" />
-          <strong className="l77-toolbar__players-count">{joinedPlayerCount}</strong>
-        </span>
+          countClassName="l77-toolbar__players-count"
+        />
       </header>
 
       {!connected ? (

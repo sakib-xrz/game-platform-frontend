@@ -1,9 +1,10 @@
 "use client";
 
+import { RoundParticipants } from "@/components/round-participants";
 import { ChipPaletteProvider } from "@/components/chip-palette-context";
 import clsx from "clsx";
 import Link from "next/link";
-import { CircleHelp, House, RefreshCw, Sparkles, Trophy, Users, Volume2, VolumeX, X } from "lucide-react";
+import { CircleHelp, House, RefreshCw, Sparkles, Trophy, Volume2, VolumeX, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GameLoadingScreen } from "@/components/game-loading-screen";
 import { useGameBoot } from "@/components/game-boot-provider";
@@ -272,13 +273,6 @@ function GreedyClassicGameScreenView({
     return grouped;
   }, [snapshot?.round]);
 
-  const joinedPlayerCount = useMemo(() => {
-    const ids = new Set<string>();
-    for (const bettor of snapshot?.round?.bettors ?? []) {
-      ids.add(bettor.user_id);
-    }
-    return ids.size;
-  }, [snapshot?.round?.bettors]);
 
   const canBet =
     snapshot?.game.status === "active" &&
@@ -467,17 +461,15 @@ function GreedyClassicGameScreenView({
         </nav>
 
         <div className="gc-toolbar__status">
-          <span
+          <RoundParticipants
+            key={snapshot?.round?.id}
+            bettors={snapshot?.round?.bettors}
             className={clsx(
               "gc-toolbar__button gc-toolbar__button--players",
               betLandings.some((l) => !l.isMine) && "gc-toolbar__button--pulse",
             )}
-            aria-label={`${joinedPlayerCount} players in this round`}
-            title="Players who joined this round"
-          >
-            <Users aria-hidden="true" />
-            <strong className="gc-toolbar__players-count">{joinedPlayerCount}</strong>
-          </span>
+            countClassName="gc-toolbar__players-count"
+          />
 
           <div
             className="gc-toolbar__wallet cursor-pointer transition-transform active:scale-95"

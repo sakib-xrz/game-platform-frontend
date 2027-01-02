@@ -1,5 +1,6 @@
 "use client";
 
+import { RoundParticipants } from "@/components/round-participants";
 import { ChipPaletteProvider } from "@/components/chip-palette-context";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
@@ -8,7 +9,6 @@ import {
   ChevronLeft,
   RefreshCw,
   Trophy,
-  UsersRound,
   Volume2,
   VolumeX,
   X,
@@ -143,7 +143,6 @@ function TeenPattiGameScreenView({
     optionBetTotals,
     optionPotTotals,
     bettorsByOption,
-    playerCount,
     recover,
     placeBet,
   } = model;
@@ -722,16 +721,12 @@ function TeenPattiGameScreenView({
             >
               {soundEnabled ? <Volume2 /> : <VolumeX />}
             </button>
-            <span
+            <RoundParticipants
+              key={snapshot?.round?.id}
+              bettors={snapshot?.round?.bettors}
               className="tp-control tp-control--static"
-              aria-label={`${playerCount} ${playerCount === 1 ? "player" : "players"} betting in this round`}
-              title={`${playerCount} live ${playerCount === 1 ? "player" : "players"}`}
-            >
-              <UsersRound />
-              <span className="tp-control__count" aria-hidden="true">
-                {playerCount}
-              </span>
-            </span>
+              countClassName="tp-control__count"
+            />
           </nav>
         </div>
 

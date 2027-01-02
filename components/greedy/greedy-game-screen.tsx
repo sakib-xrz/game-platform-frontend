@@ -1,5 +1,6 @@
 "use client";
 
+import { RoundParticipants } from "@/components/round-participants";
 import { ChipPaletteProvider } from "@/components/chip-palette-context";
 import clsx from "clsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -10,7 +11,6 @@ import {
   RefreshCw,
   ShieldCheck,
   Trophy,
-  Users,
   Volume2,
   VolumeX,
   X,
@@ -385,13 +385,6 @@ function GreedyGameScreenView({
     return grouped;
   }, [snapshot?.round]);
 
-  const joinedPlayerCount = useMemo(() => {
-    const ids = new Set<string>();
-    for (const bettor of snapshot?.round?.bettors ?? []) {
-      ids.add(bettor.user_id);
-    }
-    return ids.size;
-  }, [snapshot?.round?.bettors]);
 
   const runtimeHeld = snapshot?.runtime.status !== "running";
   const gameUnavailable = Boolean(
@@ -571,19 +564,15 @@ function GreedyGameScreenView({
           >
             {soundEnabled ? <Volume2 /> : <VolumeX />}
           </button>
-          <span
+          <RoundParticipants
+            key={snapshot?.round?.id}
+            bettors={snapshot?.round?.bettors}
             className={clsx(
               "machine-control machine-control--players",
               betLandings.some((l) => !l.isMine) && "machine-control--pulse",
             )}
-            aria-label={`${joinedPlayerCount} players in this round`}
-            title="Players who joined this round"
-          >
-            <Users aria-hidden="true" />
-            <strong className="machine-players-count">
-              {joinedPlayerCount}
-            </strong>
-          </span>
+            countClassName="machine-players-count"
+          />
         </nav>
 
         <div className="machine-round-label">
